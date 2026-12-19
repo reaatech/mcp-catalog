@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 
 # Build stage
-FROM node:26-alpine AS builder
+FROM node:26-bookworm-slim AS builder
 
 WORKDIR /app
 
-RUN npm install -g pnpm@9
+RUN npm install -g pnpm@12.30.1
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.json ./
 COPY apps/api/package.json ./apps/api/
@@ -19,25 +19,29 @@ COPY packages/shared ./packages/shared
 RUN pnpm -F @reaatech/mcp-catalog-shared build && pnpm -F @reaatech/mcp-catalog-api build
 
 # Production stage
-FROM node:26-alpine AS production
+FROM node:26-bookworm-slim AS production
 
-RUN apk add --no-cache dumb-init wget
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && \
+    apt-get install -y --no-install-recommends dumb-init wget && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-RUN npm install -g pnpm@9
+RUN npm install -g pnpm@12.30.1
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api/package.json ./apps/api/
 COPY packages/shared/package.json ./packages/shared/
 
-RUN pnpm install --frozen-lockfile --prod --filter @reaatech/mcp-catalog-api...
+RUN pnpm install --frozen-lockfile --prod --filter @reaatech/mcp-catalog-api... && \
+    rm -rf /usr/local/lib/node_modules/npm && \
+    rm -f /usr/local/bin/npm /usr/local/bin/npx
 
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
 
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001
+RUN groupadd --gid 1001 nodejs && \
+    useradd --uid 1001 --gid nodejs --shell /usr/sbin/nologin --create-home nodejs
 
 USER nodejs
 

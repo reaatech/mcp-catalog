@@ -1,144 +1,234 @@
-name: CI/CD Pipeline
+name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "26"
+
 jobs:
-  typecheck:
+  lint:
+    name: Lint & Format
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - uses: actions/checkout@v7
         with:
-          version: 9
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
-          cache: 'pnpm'
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - name: Validate changesets
+        run: pnpm exec changeset status --since=origin/main --allow-no-changes
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Run TypeScript type check
-        run: pnpm typecheck
+  typecheck:
+    name: Type Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: lint
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - name: Smoke-test packed packages
+        if: hashFiles('scripts/smoke-packed.mjs') != ''
+        run: pnpm smoke:packed
 
   test:
+    name: Test (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22.18", "24", "26"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: lint
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:coverage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-reports
+          path: packages/*/coverage
+          retention-days: 7
+      - name: Post coverage summary
+        run: |
+          echo '## Test Coverage Summary' >> "$GITHUB_STEP_SUMMARY"
+          for pkg in packages/*/coverage/coverage-summary.json; do
+            if [ -f "$pkg" ]; then
+              name=$(basename "$(dirname "$(dirname "$pkg")")")
+              lines=$(jq -r '.total.lines.pct // "N/A"' "$pkg")
+              funcs=$(jq -r '.total.functions.pct // "N/A"' "$pkg")
+              branches=$(jq -r '.total.branches.pct // "N/A"' "$pkg")
+              echo "| $name | $lines% | $funcs% | $branches% |" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+  security:
+    name: Repository Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: lint
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level=low
+      - name: Scan repository dependencies and configuration
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          version: v0.77.0
+          scan-ref: .
+          skip-dirs: "**/node_modules"
+          format: sarif
+          output: trivy-repository-results.sarif
+          severity: LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: "1"
+      - name: Upload repository scan results
+        uses: github/codeql-action/upload-sarif@v4
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        with:
+          sarif_file: trivy-repository-results.sarif
+
+  postgres-integration:
+    name: PostgreSQL Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: lint
     services:
       postgres:
-        image: postgres:15-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
           POSTGRES_DB: mcp_catalog_test
+        ports:
+          - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U test -d mcp_catalog_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-        ports:
-          - 5432:5432
-
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://test:test@localhost:5432/mcp_catalog_test
+      JWT_SECRET: test-only-jwt-secret-with-at-least-32-characters
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          version: 9
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Run tests
-        run: pnpm test
-        env:
-          NODE_ENV: test
-          DATABASE_URL: postgresql://test:test@localhost:5432/mcp_catalog_test
-          JWT_SECRET: test-secret-key-for-testing-only
-
-  build:
-    needs: [typecheck, test]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build all applications
-        run: pnpm build
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-artifacts
-          path: |
-            apps/api/dist
-            apps/web/dist
-            apps/mcp-server/dist
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm db:migrate
+      - run: pnpm --filter @reaatech/mcp-catalog-api test:integration
 
   docker:
-    needs: [build]
+    name: Docker Verification
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 20
+    needs: [typecheck, test, coverage, security]
+    env:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: mcp_catalog_test
+      JWT_SECRET: test-only-jwt-secret-with-at-least-32-characters
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+      - run: docker compose config
+      - uses: docker/setup-buildx-action@v4
+      - run: docker build -f apps/api/Dockerfile -t mcp-catalog-api:ci .
+      - run: docker build -f apps/mcp-server/Dockerfile -t mcp-catalog-mcp-server:ci .
+      - run: docker build -f apps/web/Dockerfile -t mcp-catalog-web:ci .
+      - name: Scan runtime images for fixable vulnerabilities
+        run: |
+          for image in mcp-catalog-api:ci mcp-catalog-mcp-server:ci mcp-catalog-web:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.77.0 image --scanners vuln --ignore-unfixed \
+              --severity LOW,MEDIUM,HIGH,CRITICAL --exit-code 1 "$image"
+          done
+      - name: Verify non-root runtime users
+        run: |
+          test "$(docker run --rm --entrypoint id mcp-catalog-api:ci -u)" = "1001"
+          test "$(docker run --rm --entrypoint id mcp-catalog-mcp-server:ci -u)" = "1001"
+          test "$(docker run --rm --entrypoint id mcp-catalog-web:ci -u)" = "101"
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+  # Add repo-specific jobs here (see templates/snippets/): live service
+  # integration tests, Docker build + image scan, packed-package smoke tests.
+  # Every job added must also be listed in all-checks below.
 
-      - name: Build API image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./apps/api/Dockerfile
-          push: false
-          tags: mcp-catalog-api:latest
-
-      - name: Build Web image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./apps/web/Dockerfile
-          push: false
-          tags: mcp-catalog-web:latest
-
-      - name: Build MCP Server image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./apps/mcp-server/Dockerfile
-          push: false
-          tags: mcp-catalog-server:latest
+  all-checks:
+    name: All Checks Passed
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck, test, coverage, security, postgres-integration, docker]
+    if: always()
+    steps:
+      - run: |
+          check() {
+            if [ "$1" != "success" ]; then
+              echo "$2 did not succeed: $1"
+              exit 1
+            fi
+          }
+          check '${{ needs.lint.result }}' 'Lint & Format'
+          check '${{ needs.typecheck.result }}' 'Type Check'
+          check '${{ needs.test.result }}' 'Test'
+          check '${{ needs.coverage.result }}' 'Coverage'
+          check '${{ needs.security.result }}' 'Security'
+          check '${{ needs.postgres-integration.result }}' 'PostgreSQL Integration'
+          check '${{ needs.docker.result }}' 'Docker Verification'
+          echo "All checks passed!"

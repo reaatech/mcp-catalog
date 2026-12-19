@@ -1,7 +1,7 @@
-import React from 'react';
+import type React from 'react';
 import { Link } from 'react-router-dom';
-import { HealthBadge } from './HealthBadge.js';
 import type { Server } from '../types/server.js';
+import { HealthBadge } from './HealthBadge.js';
 
 interface ServerCardProps {
   server: Server;
@@ -51,10 +51,21 @@ export const ServerCard: React.FC<ServerCardProps> = ({ server }) => {
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
-              onClick={e => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M10 6H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                />
               </svg>
               {hostname}
             </a>
@@ -65,8 +76,11 @@ export const ServerCard: React.FC<ServerCardProps> = ({ server }) => {
 
         {server.capabilities && server.capabilities.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mb-3">
-            {server.capabilities.slice(0, 3).map(cap => (
-              <span key={cap.id} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+            {server.capabilities.slice(0, 3).map((cap) => (
+              <span
+                key={cap.id}
+                className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800"
+              >
                 {cap.name}
               </span>
             ))}

@@ -1,9 +1,14 @@
-import React, { useEffect } from 'react';
+import type React from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useServers, useHealthSummary } from '../hooks/useServers.js';
 import { ServerCard } from '../components/ServerCard.js';
+import { useHealthSummary, useServers } from '../hooks/useServers.js';
 
-const StatCard: React.FC<{ label: string; value: number | string; color: string }> = ({ label, value, color }) => (
+const StatCard: React.FC<{ label: string; value: number | string; color: string }> = ({
+  label,
+  value,
+  color,
+}) => (
   <div className="bg-white rounded-lg shadow p-6">
     <div className={`text-3xl font-bold ${color}`}>{value}</div>
     <div className="text-sm text-gray-600 mt-1">{label}</div>
@@ -14,7 +19,9 @@ export const Home: React.FC = () => {
   const { servers, loading: serversLoading, error: serversError } = useServers({ limit: 5 });
   const { summary, loading: summaryLoading, error: summaryError } = useHealthSummary();
 
-  useEffect(() => { document.title = 'MCP Catalog - Dashboard'; }, []);
+  useEffect(() => {
+    document.title = 'MCP Catalog - Dashboard';
+  }, []);
 
   const loading = serversLoading || summaryLoading;
   const error = serversError || summaryError;
@@ -53,17 +60,22 @@ export const Home: React.FC = () => {
 
           {/* Recent Servers */}
           <div>
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Recently Registered Servers</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">
+              Recently Registered Servers
+            </h2>
             {servers.length === 0 ? (
               <div className="bg-white rounded-lg shadow p-8 text-center">
                 <p className="text-gray-500">No servers registered yet.</p>
-                <Link to="/servers/new" className="text-blue-600 hover:text-blue-800 text-sm font-medium mt-2 inline-block">
+                <Link
+                  to="/servers/new"
+                  className="text-blue-600 hover:text-blue-800 text-sm font-medium mt-2 inline-block"
+                >
                   Register your first server →
                 </Link>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {servers.map(server => (
+                {servers.map((server) => (
                   <ServerCard key={server.id} server={server} />
                 ))}
               </div>

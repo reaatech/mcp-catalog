@@ -1,8 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify from 'fastify';
-import { ZodV3TypeProvider, zValidatorCompiler, zSerializerCompiler } from '../../src/lib/type-provider.js';
-import { adminRoutes } from '../../src/routes/admin.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/index.js';
+import {
+  type ZodV3TypeProvider,
+  zSerializerCompiler,
+  zValidatorCompiler,
+} from '../../src/lib/type-provider.js';
+import { adminRoutes } from '../../src/routes/admin.js';
 
 const mockDbResults: Record<string, any[]> = {};
 
@@ -27,19 +31,19 @@ vi.mock('../../src/db/index.js', () => ({
     }),
     insert: vi.fn(() => ({
       values: vi.fn(() => ({
-        returning: vi.fn().mockResolvedValue(mockDbResults['insert'] || []),
+        returning: vi.fn().mockResolvedValue(mockDbResults.insert || []),
       })),
     })),
     update: vi.fn(() => ({
       set: vi.fn(() => ({
         where: vi.fn(() => ({
-          returning: vi.fn().mockResolvedValue(mockDbResults['update'] || []),
+          returning: vi.fn().mockResolvedValue(mockDbResults.update || []),
         })),
       })),
     })),
     delete: vi.fn(() => ({
       where: vi.fn(() => ({
-        returning: vi.fn().mockResolvedValue(mockDbResults['delete'] || []),
+        returning: vi.fn().mockResolvedValue(mockDbResults.delete || []),
       })),
     })),
   },
@@ -65,11 +69,13 @@ async function buildTestApp() {
 describe('Admin Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.keys(mockDbResults).forEach(k => delete mockDbResults[k]);
+    for (const key of Object.keys(mockDbResults)) {
+      delete mockDbResults[key];
+    }
   });
 
   it('should list users', async () => {
-    mockDbResults['users'] = [
+    mockDbResults.users = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         email: 'admin@test.com',
@@ -78,7 +84,7 @@ describe('Admin Routes', () => {
         createdAt: new Date('2024-01-15T00:00:00Z'),
       },
     ];
-    mockDbResults['users_count'] = [{ count: 1 }];
+    mockDbResults.users_count = [{ count: 1 }];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -93,7 +99,7 @@ describe('Admin Routes', () => {
   });
 
   it('should create a user', async () => {
-    mockDbResults['insert'] = [
+    mockDbResults.insert = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         email: 'new@test.com',
@@ -107,7 +113,12 @@ describe('Admin Routes', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/v1/admin/users',
-      payload: { email: 'new@test.com', name: 'New User', role: 'viewer', password: 'Str0ng!Passwd' },
+      payload: {
+        email: 'new@test.com',
+        name: 'New User',
+        role: 'viewer',
+        password: 'Str0ng!Passwd',
+      },
     });
 
     expect(response.statusCode).toBe(201);
@@ -144,13 +155,9 @@ describe('Admin Routes', () => {
   });
 
   it('should delete a user', async () => {
-    mockDbResults['users'] = [
-      { id: '550e8400-e29b-41d4-a716-446655440001', role: 'viewer' },
-    ];
-    mockDbResults['users_count'] = [{ count: 3 }];
-    mockDbResults['delete'] = [
-      { id: '550e8400-e29b-41d4-a716-446655440001' },
-    ];
+    mockDbResults.users = [{ id: '550e8400-e29b-41d4-a716-446655440001', role: 'viewer' }];
+    mockDbResults.users_count = [{ count: 3 }];
+    mockDbResults.delete = [{ id: '550e8400-e29b-41d4-a716-446655440001' }];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -162,7 +169,7 @@ describe('Admin Routes', () => {
   });
 
   it('should return 404 for non-existent user', async () => {
-    mockDbResults['delete'] = [];
+    mockDbResults.delete = [];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -174,7 +181,7 @@ describe('Admin Routes', () => {
   });
 
   it('should list access policies', async () => {
-    mockDbResults['access_policies'] = [
+    mockDbResults.access_policies = [
       {
         id: '550e8400-e29b-41d4-a716-446655440002',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -186,7 +193,7 @@ describe('Admin Routes', () => {
         createdAt: new Date('2024-01-15T00:00:00Z'),
       },
     ];
-    mockDbResults['access_policies_count'] = [{ count: 1 }];
+    mockDbResults.access_policies_count = [{ count: 1 }];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -200,7 +207,7 @@ describe('Admin Routes', () => {
   });
 
   it('should create access policy', async () => {
-    mockDbResults['insert'] = [
+    mockDbResults.insert = [
       {
         id: '550e8400-e29b-41d4-a716-446655440002',
         permission: 'execute',
@@ -221,9 +228,7 @@ describe('Admin Routes', () => {
   });
 
   it('should delete access policy', async () => {
-    mockDbResults['delete'] = [
-      { id: '550e8400-e29b-41d4-a716-446655440002' },
-    ];
+    mockDbResults.delete = [{ id: '550e8400-e29b-41d4-a716-446655440002' }];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -235,7 +240,7 @@ describe('Admin Routes', () => {
   });
 
   it('should return 404 for non-existent access policy', async () => {
-    mockDbResults['delete'] = [];
+    mockDbResults.delete = [];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -247,7 +252,7 @@ describe('Admin Routes', () => {
   });
 
   it('should list audit logs', async () => {
-    mockDbResults['audit_logs'] = [
+    mockDbResults.audit_logs = [
       {
         id: '550e8400-e29b-41d4-a716-446655440003',
         userId: '550e8400-e29b-41d4-a716-446655440000',
@@ -259,7 +264,7 @@ describe('Admin Routes', () => {
         createdAt: new Date('2024-01-15T00:00:00Z'),
       },
     ];
-    mockDbResults['audit_logs_count'] = [{ count: 1 }];
+    mockDbResults.audit_logs_count = [{ count: 1 }];
 
     const app = await buildTestApp();
     const response = await app.inject({

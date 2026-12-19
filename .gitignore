@@ -13,5 +13,6 @@ DEV_PLAN.md
 .npm
 .eslintcache
 *.tsbuildinfo
+.turbo/
 .DS_Store
 Thumbs.db

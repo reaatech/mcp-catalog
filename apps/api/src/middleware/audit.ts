@@ -1,4 +1,4 @@
-import { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync } from 'fastify';
 import { db } from '../db/index.js';
 import { auditLogs } from '../db/schema.js';
 

@@ -6,7 +6,7 @@ Initialize a new mcp-catalog project from scratch with all necessary configurati
 
 ## Prerequisites
 
-- Node.js 20+ installed
+- Node.js 22.18+ installed
 - pnpm 8+ installed
 - Git installed
 - Basic understanding of TypeScript and monorepo structures
@@ -39,8 +39,8 @@ Create `pnpm-workspace.yaml`:
 
 ```yaml
 packages:
-  - 'apps/*'
-  - 'packages/*'
+  - "apps/*"
+  - "packages/*"
 ```
 
 ### 3. Set Up Root Package.json
@@ -93,6 +93,7 @@ pnpm init
 ```
 
 Install dependencies:
+
 ```bash
 pnpm add fastify @fastify/cors @fastify/helmet @fastify/rate-limit
 pnpm add fastify-type-provider-zod
@@ -112,6 +113,7 @@ pnpm init
 ```
 
 Install dependencies:
+
 ```bash
 pnpm add react react-dom react-router-dom
 pnpm add @vitejs/plugin-react
@@ -128,6 +130,7 @@ pnpm init
 ```
 
 Install dependencies:
+
 ```bash
 pnpm add @modelcontextprotocol/sdk
 pnpm add -D @types/node typescript
@@ -254,7 +257,8 @@ pnpm format
 
 **User**: "Set up a new mcp-catalog project"
 
-**Agent**: 
+**Agent**:
+
 1. Executes the project setup skill
 2. Creates all necessary directories and files
 3. Installs dependencies
@@ -263,6 +267,7 @@ pnpm format
 6. Reports completion with file list
 
 **Expected Output**:
+
 ```
 ✅ Project structure created
 ✅ Dependencies installed

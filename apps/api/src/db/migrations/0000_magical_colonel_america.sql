@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS "capabilities" (
 	"name" varchar(255) NOT NULL,
 	"description" text,
 	"category" varchar(100) NOT NULL,
-	"tags" text[] DEFAULT  NOT NULL,
+	"tags" text[] DEFAULT '{}'::text[] NOT NULL,
 	"schema" jsonb,
 	"created_at" timestamp DEFAULT now() NOT NULL
 );

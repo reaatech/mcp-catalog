@@ -30,12 +30,12 @@ import { z } from 'zod';
 
 // Request parameter schema
 export const getServerParamsSchema = z.object({
-  id: z.string().uuid('Invalid server ID format')
+  id: z.string().uuid('Invalid server ID format'),
 });
 
 // Query string schema
 export const getServerQuerySchema = z.object({
-  include: z.enum(['capabilities', 'tools', 'resources']).optional()
+  include: z.enum(['capabilities', 'tools', 'resources']).optional(),
 });
 
 // Response schema
@@ -47,12 +47,16 @@ export const serverResponseSchema = z.object({
   status: z.enum(['healthy', 'unhealthy', 'unknown']),
   registeredAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
-  capabilities: z.array(z.object({
-    id: z.string().uuid(),
-    name: z.string(),
-    category: z.string(),
-    tags: z.array(z.string())
-  })).optional()
+  capabilities: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        name: z.string(),
+        category: z.string(),
+        tags: z.array(z.string()),
+      }),
+    )
+    .optional(),
 });
 
 export type GetServerParams = z.infer<typeof getServerParamsSchema>;
@@ -174,15 +178,18 @@ describe('GET /api/v1/servers/:id', () => {
 
   beforeAll(async () => {
     server = await buildServer();
-    
+
     // Create test data
-    const [created] = await db.insert(servers).values({
-      name: 'Test Server',
-      description: 'A test MCP server',
-      url: 'http://localhost:4000',
-      status: 'healthy'
-    }).returning();
-    
+    const [created] = await db
+      .insert(servers)
+      .values({
+        name: 'Test Server',
+        description: 'A test MCP server',
+        url: 'http://localhost:4000',
+        status: 'healthy',
+      })
+      .returning();
+
     testServerId = created.id;
   });
 
@@ -194,7 +201,7 @@ describe('GET /api/v1/servers/:id', () => {
   it('should return server details for valid ID', async () => {
     const response = await server.inject({
       method: 'GET',
-      url: `/api/v1/servers/${testServerId}`
+      url: `/api/v1/servers/${testServerId}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -208,7 +215,7 @@ describe('GET /api/v1/servers/:id', () => {
     const fakeId = '00000000-0000-0000-0000-000000000000';
     const response = await server.inject({
       method: 'GET',
-      url: `/api/v1/servers/${fakeId}`
+      url: `/api/v1/servers/${fakeId}`,
     });
 
     expect(response.statusCode).toBe(404);
@@ -219,7 +226,7 @@ describe('GET /api/v1/servers/:id', () => {
   it('should return 400 for invalid UUID format', async () => {
     const response = await server.inject({
       method: 'GET',
-      url: '/api/v1/servers/invalid-id'
+      url: '/api/v1/servers/invalid-id',
     });
 
     expect(response.statusCode).toBe(400);
@@ -228,7 +235,7 @@ describe('GET /api/v1/servers/:id', () => {
   it('should include capabilities when requested', async () => {
     const response = await server.inject({
       method: 'GET',
-      url: `/api/v1/servers/${testServerId}?include=capabilities`
+      url: `/api/v1/servers/${testServerId}?include=capabilities`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -260,7 +267,7 @@ describe('GET /api/v1/servers/:id', () => {
 // In your route options
 {
   // ... other options
-  onRequest: [fastify.authenticate] // or fastify.requireAuthentication
+  onRequest: [fastify.authenticate]; // or fastify.requireAuthentication
 }
 ```
 
@@ -298,6 +305,7 @@ open http://localhost:3000/documentation
 **User**: "Create an endpoint to get server details by ID"
 
 **Agent**:
+
 1. Creates schema definitions with Zod
 2. Implements route handler with proper types
 3. Adds validation and error handling
@@ -306,6 +314,7 @@ open http://localhost:3000/documentation
 6. Verifies functionality
 
 **Expected Output**:
+
 ```
 ✅ Schema defined with Zod
 ✅ Route handler implemented
@@ -337,79 +346,99 @@ Coverage: 95%
 ## Common Patterns
 
 ### Create (POST)
+
 ```typescript
 fastify.post<{
   Body: CreateServerBody;
   Reply: ServerResponse;
-}>('/', {
-  schema: {
-    body: createServerBodySchema,
-    response: { 201: serverResponseSchema }
-  }
-}, async (request, reply) => {
-  reply.code(201).send(await fastify.registry.createServer(request.body));
-});
+}>(
+  '/',
+  {
+    schema: {
+      body: createServerBodySchema,
+      response: { 201: serverResponseSchema },
+    },
+  },
+  async (request, reply) => {
+    reply.code(201).send(await fastify.registry.createServer(request.body));
+  },
+);
 ```
 
 ### Update (PUT)
+
 ```typescript
 fastify.put<{
   Params: GetServerParams;
   Body: UpdateServerBody;
   Reply: ServerResponse;
-}>('/:id', {
-  schema: {
-    params: getServerParamsSchema,
-    body: updateServerBodySchema,
-    response: { 200: serverResponseSchema }
-  }
-}, async (request, reply) => {
-  reply.send(await fastify.registry.updateServer(request.params.id, request.body));
-});
+}>(
+  '/:id',
+  {
+    schema: {
+      params: getServerParamsSchema,
+      body: updateServerBodySchema,
+      response: { 200: serverResponseSchema },
+    },
+  },
+  async (request, reply) => {
+    reply.send(await fastify.registry.updateServer(request.params.id, request.body));
+  },
+);
 ```
 
 ### Delete (DELETE)
+
 ```typescript
 fastify.delete<{
   Params: GetServerParams;
-}>('/:id', {
-  schema: {
-    params: getServerParamsSchema,
-    response: { 204: z.undefined() }
-  }
-}, async (request, reply) => {
-  await fastify.registry.deleteServer(request.params.id);
-  reply.code(204);
-});
+}>(
+  '/:id',
+  {
+    schema: {
+      params: getServerParamsSchema,
+      response: { 204: z.undefined() },
+    },
+  },
+  async (request, reply) => {
+    await fastify.registry.deleteServer(request.params.id);
+    reply.code(204);
+  },
+);
 ```
 
 ### List with Pagination (GET)
+
 ```typescript
 fastify.get<{
   Querystring: ListServersQuery;
   Reply: PaginatedResponse<ServerResponse>;
-}>('/', {
-  schema: {
-    querystring: listServersQuerySchema,
-    response: { 200: paginatedResponseSchema(serverResponseSchema) }
-  }
-}, async (request, reply) => {
-  const { limit = 20, offset = 0, ...filters } = request.query;
-  const [servers, total] = await Promise.all([
-    fastify.registry.listServers({ limit, offset, ...filters }),
-    fastify.registry.countServers(filters)
-  ]);
-  
-  reply.send({
-    data: servers,
-    pagination: {
-      limit,
-      offset,
-      total,
-      hasMore: offset + servers.length < total
-    }
-  });
-});
+}>(
+  '/',
+  {
+    schema: {
+      querystring: listServersQuerySchema,
+      response: { 200: paginatedResponseSchema(serverResponseSchema) },
+    },
+  },
+  async (request, reply) => {
+    const { limit = 20, offset = 0, ...filters } = request.query;
+    const [servers, total] = await Promise.all([
+      fastify.registry.listServers({ limit, offset, ...filters }),
+      fastify.registry.countServers(filters),
+    ]);
+
+    reply.send({
+      data: servers,
+      pagination: {
+        limit,
+        offset,
+        total,
+        hasMore: offset + servers.length < total,
+      },
+    });
+  },
+);
 ```
 
 ## Next Steps

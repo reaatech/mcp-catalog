@@ -1,19 +1,24 @@
+import { relations } from 'drizzle-orm';
 import {
-  pgTable,
-  uuid,
-  varchar,
-  text,
-  timestamp,
+  index,
   integer,
   jsonb,
   pgEnum,
-  index,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
 } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
 
 export const serverStatusEnum = pgEnum('server_status', ['healthy', 'unhealthy', 'unknown']);
 export const userRoleEnum = pgEnum('user_role', ['admin', 'developer', 'viewer']);
-export const healthCheckStatusEnum = pgEnum('health_check_status', ['healthy', 'unhealthy', 'timeout', 'error']);
+export const healthCheckStatusEnum = pgEnum('health_check_status', [
+  'healthy',
+  'unhealthy',
+  'timeout',
+  'error',
+]);
 export const permissionEnum = pgEnum('permission', ['discover', 'view_details', 'execute']);
 
 export const users = pgTable('users', {
@@ -42,24 +47,32 @@ export const servers = pgTable('servers', {
   metadata: jsonb('metadata'),
 });
 
-export const capabilities = pgTable('capabilities', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  serverId: uuid('server_id').notNull().references(() => servers.id, { onDelete: 'cascade' }),
-  name: varchar('name', { length: 255 }).notNull(),
-  description: text('description'),
-  category: varchar('category', { length: 100 }).notNull(),
-  tags: text('tags').array().notNull().default([]),
-  schema: jsonb('schema'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
-}, (t) => ({
-  capabilitiesServerIdx: index('capabilities_server_idx').on(t.serverId),
-  capabilitiesCategoryIdx: index('capabilities_category_idx').on(t.category),
-}));
+export const capabilities = pgTable(
+  'capabilities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 255 }).notNull(),
+    description: text('description'),
+    category: varchar('category', { length: 100 }).notNull(),
+    tags: text('tags').array().notNull().default([]),
+    schema: jsonb('schema'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    capabilitiesServerIdx: index('capabilities_server_idx').on(t.serverId),
+    capabilitiesCategoryIdx: index('capabilities_category_idx').on(t.category),
+  }),
+);
 
 export const tools = pgTable('tools', {
   id: uuid('id').primaryKey().defaultRandom(),
-  capabilityId: uuid('capability_id').notNull().references(() => capabilities.id, { onDelete: 'cascade' }),
+  capabilityId: uuid('capability_id')
+    .notNull()
+    .references(() => capabilities.id, { onDelete: 'cascade' }),
   name: varchar('name', { length: 255 }).notNull(),
   description: text('description'),
   inputSchema: jsonb('input_schema').notNull(),
@@ -69,7 +82,9 @@ export const tools = pgTable('tools', {
 
 export const resources = pgTable('resources', {
   id: uuid('id').primaryKey().defaultRandom(),
-  capabilityId: uuid('capability_id').notNull().references(() => capabilities.id, { onDelete: 'cascade' }),
+  capabilityId: uuid('capability_id')
+    .notNull()
+    .references(() => capabilities.id, { onDelete: 'cascade' }),
   uri: varchar('uri', { length: 2048 }).notNull(),
   name: varchar('name', { length: 255 }).notNull(),
   description: text('description'),
@@ -78,21 +93,27 @@ export const resources = pgTable('resources', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
-export const apiKeys = pgTable('api_keys', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  // Non-secret first 12 chars of the key (including the "mcp_" prefix), indexed for
-  // O(1) candidate lookup before bcrypt comparison.
-  keyPrefix: varchar('key_prefix', { length: 16 }).notNull(),
-  keyHash: varchar('key_hash', { length: 255 }).notNull(),
-  name: varchar('name', { length: 255 }).notNull(),
-  permissions: jsonb('permissions'),
-  expiresAt: timestamp('expires_at'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  lastUsedAt: timestamp('last_used_at'),
-}, (t) => ({
-  keyPrefixIdx: index('api_keys_key_prefix_idx').on(t.keyPrefix),
-}));
+export const apiKeys = pgTable(
+  'api_keys',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // Non-secret first 12 chars of the key (including the "mcp_" prefix), indexed for
+    // O(1) candidate lookup before bcrypt comparison.
+    keyPrefix: varchar('key_prefix', { length: 16 }).notNull(),
+    keyHash: varchar('key_hash', { length: 255 }).notNull(),
+    name: varchar('name', { length: 255 }).notNull(),
+    permissions: jsonb('permissions'),
+    expiresAt: timestamp('expires_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    lastUsedAt: timestamp('last_used_at'),
+  },
+  (t) => ({
+    keyPrefixIdx: index('api_keys_key_prefix_idx').on(t.keyPrefix),
+  }),
+);
 
 export const accessPolicies = pgTable('access_policies', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -105,41 +126,59 @@ export const accessPolicies = pgTable('access_policies', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
-export const healthChecks = pgTable('health_checks', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  serverId: uuid('server_id').notNull().references(() => servers.id, { onDelete: 'cascade' }),
-  status: healthCheckStatusEnum('status').notNull(),
-  responseTimeMs: integer('response_time_ms').notNull(),
-  statusCode: integer('status_code'),
-  errorMessage: text('error_message'),
-  checkedAt: timestamp('checked_at').notNull().defaultNow(),
-}, (t) => ({
-  healthChecksServerIdx: index('health_checks_server_checked_idx').on(t.serverId, t.checkedAt),
-}));
+export const healthChecks = pgTable(
+  'health_checks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    status: healthCheckStatusEnum('status').notNull(),
+    responseTimeMs: integer('response_time_ms').notNull(),
+    statusCode: integer('status_code'),
+    errorMessage: text('error_message'),
+    checkedAt: timestamp('checked_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    healthChecksServerIdx: index('health_checks_server_checked_idx').on(t.serverId, t.checkedAt),
+  }),
+);
 
-export const auditLogs = pgTable('audit_logs', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').references(() => users.id),
-  action: varchar('action', { length: 100 }).notNull(),
-  resourceType: varchar('resource_type', { length: 100 }).notNull(),
-  resourceId: uuid('resource_id'),
-  details: jsonb('details'),
-  ipAddress: varchar('ip_address', { length: 45 }),
-  userAgent: text('user_agent'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-}, (t) => ({
-  auditLogsCreatedAtIdx: index('audit_logs_created_at_idx').on(t.createdAt),
-}));
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id),
+    action: varchar('action', { length: 100 }).notNull(),
+    resourceType: varchar('resource_type', { length: 100 }).notNull(),
+    resourceId: uuid('resource_id'),
+    details: jsonb('details'),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    auditLogsCreatedAtIdx: index('audit_logs_created_at_idx').on(t.createdAt),
+  }),
+);
 
-export const refreshTokenFamilies = pgTable('refresh_token_families', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  family: varchar('family', { length: 64 }).notNull(),
-  revoked: timestamp('revoked_at'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-}, (t) => ({
-  familiesUserIdx: index('rtf_user_idx').on(t.userId),
-}));
+export const refreshTokenFamilies = pgTable(
+  'refresh_token_families',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    family: varchar('family', { length: 64 }).notNull(),
+    tokenId: uuid('token_id').notNull().defaultRandom().unique(),
+    revoked: timestamp('revoked_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    familiesUserIdx: index('rtf_user_idx').on(t.userId),
+    familiesFamilyIdx: index('rtf_family_idx').on(t.family),
+  }),
+);
 
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({

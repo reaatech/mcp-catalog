@@ -3,15 +3,15 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   CallToolRequestSchema,
-  ListToolsRequestSchema,
-  ListResourcesRequestSchema,
-  ReadResourceRequestSchema,
-  ListPromptsRequestSchema,
   GetPromptRequestSchema,
+  ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
+  ListToolsRequestSchema,
+  ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { tools, handleTool } from './tools.js';
-import { resources, handleResource } from './resources.js';
-import { prompts, handlePrompt } from './prompts.js';
+import { handlePrompt, prompts } from './prompts.js';
+import { handleResource, resources } from './resources.js';
+import { handleTool, tools } from './tools.js';
 
 async function main() {
   const server = new Server(
@@ -25,7 +25,7 @@ async function main() {
         resources: {},
         prompts: {},
       },
-    }
+    },
   );
 
   // Tools

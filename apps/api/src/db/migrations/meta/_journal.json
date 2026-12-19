@@ -22,6 +22,13 @@
       "when": 1777340000000,
       "tag": "0002_fast_jubilee",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1786140000000,
+      "tag": "0003_refresh_token_ids",
+      "breakpoints": true
     }
   ]
 }

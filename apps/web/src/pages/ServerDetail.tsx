@@ -1,11 +1,17 @@
-import React, { useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { useServer } from '../hooks/useServers.js';
+import type React from 'react';
+import { useEffect } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { HealthBadge } from '../components/HealthBadge.js';
+import { useServer } from '../hooks/useServers.js';
 
 export const ServerDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { server, loading, error } = useServer(id || '');
+
+  useEffect(() => {
+    if (server) document.title = `MCP Catalog - ${server.name}`;
+    else document.title = 'MCP Catalog - Server';
+  }, [server]);
 
   if (!id) {
     return (
@@ -23,11 +29,6 @@ export const ServerDetail: React.FC = () => {
     );
   }
 
-  useEffect(() => {
-    if (server) document.title = `MCP Catalog - ${server.name}`;
-    else document.title = 'MCP Catalog - Server';
-  }, [server]);
-
   if (error || !server) {
     return (
       <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
@@ -39,7 +40,9 @@ export const ServerDetail: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2 text-sm text-gray-500">
-        <Link to="/servers" className="hover:text-blue-600">Servers</Link>
+        <Link to="/servers" className="hover:text-blue-600">
+          Servers
+        </Link>
         <span>/</span>
         <span className="text-gray-900 font-medium">{server.name}</span>
       </div>
@@ -49,9 +52,7 @@ export const ServerDetail: React.FC = () => {
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">{server.name}</h1>
-            {server.description && (
-              <p className="mt-2 text-gray-600">{server.description}</p>
-            )}
+            {server.description && <p className="mt-2 text-gray-600">{server.description}</p>}
           </div>
           <HealthBadge status={server.status} />
         </div>
@@ -85,9 +86,7 @@ export const ServerDetail: React.FC = () => {
           <div>
             <span className="text-sm font-medium text-gray-500">Last Health Check</span>
             <p className="mt-1 text-gray-900">
-              {server.lastHealthCheck
-                ? new Date(server.lastHealthCheck).toLocaleString()
-                : 'Never'}
+              {server.lastHealthCheck ? new Date(server.lastHealthCheck).toLocaleString() : 'Never'}
             </p>
           </div>
         </div>
@@ -100,7 +99,7 @@ export const ServerDetail: React.FC = () => {
             Capabilities ({server.capabilities.length})
           </h2>
           <div className="space-y-4">
-            {server.capabilities.map(cap => (
+            {server.capabilities.map((cap) => (
               <div key={cap.id} className="border border-gray-200 rounded-lg p-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-medium text-gray-900">{cap.name}</h3>
@@ -108,13 +107,14 @@ export const ServerDetail: React.FC = () => {
                     {cap.category}
                   </span>
                 </div>
-                {cap.description && (
-                  <p className="mt-1 text-sm text-gray-600">{cap.description}</p>
-                )}
+                {cap.description && <p className="mt-1 text-sm text-gray-600">{cap.description}</p>}
                 {cap.tags.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1">
-                    {cap.tags.map(tag => (
-                      <span key={tag} className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600">
+                    {cap.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600"
+                      >
                         {tag}
                       </span>
                     ))}

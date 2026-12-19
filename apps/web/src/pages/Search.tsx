@@ -1,17 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api } from '../lib/api.js';
 import { ServerCard } from '../components/ServerCard.js';
-import type { Server, Capability } from '../types/server.js';
+import { api } from '../lib/api.js';
+import type { Capability, Server } from '../types/server.js';
 
 export const Search: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(searchParams.get('q') || '');
-  const [results, setResults] = useState<{ servers: Server[]; capabilities: Capability[] } | null>(null);
+  const [results, setResults] = useState<{ servers: Server[]; capabilities: Capability[] } | null>(
+    null,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const performSearch = async (q: string) => {
+  const performSearch = useCallback(async (q: string) => {
     if (!q.trim()) return;
     try {
       setLoading(true);
@@ -23,9 +26,11 @@ export const Search: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { document.title = 'MCP Catalog - Search'; }, []);
+  useEffect(() => {
+    document.title = 'MCP Catalog - Search';
+  }, []);
 
   useEffect(() => {
     const q = searchParams.get('q');
@@ -33,7 +38,7 @@ export const Search: React.FC = () => {
       setQuery(q);
       performSearch(q);
     }
-  }, [searchParams]);
+  }, [searchParams, performSearch]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +55,7 @@ export const Search: React.FC = () => {
         <input
           type="text"
           value={query}
-          onChange={e => setQuery(e.target.value)}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="Search servers, capabilities, tools..."
           className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg"
         />
@@ -80,7 +85,7 @@ export const Search: React.FC = () => {
               <p className="text-gray-500">No servers found.</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {results.servers.map(server => (
+                {results.servers.map((server) => (
                   <ServerCard key={server.id} server={server} />
                 ))}
               </div>
@@ -96,8 +101,11 @@ export const Search: React.FC = () => {
               <p className="text-gray-500">No capabilities found.</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {results.capabilities.map(cap => (
-                  <div key={cap.id} className="bg-white rounded-lg shadow p-4 border border-gray-200">
+                {results.capabilities.map((cap) => (
+                  <div
+                    key={cap.id}
+                    className="bg-white rounded-lg shadow p-4 border border-gray-200"
+                  >
                     <div className="flex items-center justify-between">
                       <h3 className="font-medium text-gray-900">{cap.name}</h3>
                       <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
@@ -109,8 +117,11 @@ export const Search: React.FC = () => {
                     )}
                     {cap.tags.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {cap.tags.map(tag => (
-                          <span key={tag} className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600">
+                        {cap.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600"
+                          >
                             {tag}
                           </span>
                         ))}

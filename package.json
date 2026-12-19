@@ -14,31 +14,40 @@
     "url": "https://github.com/reaatech/mcp-catalog/issues"
   },
   "scripts": {
-    "dev": "pnpm -r --parallel dev",
-    "build": "pnpm -r build",
-    "test": "pnpm -r test",
-    "lint": "pnpm -r lint",
-    "format": "pnpm -r format",
-    "typecheck": "pnpm -r typecheck",
-    "release": "pnpm publish -r",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+    "type-check": "tsc --noEmit -p tsconfig.typecheck.json",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "changeset": "changeset",
+    "release": "turbo run build && changeset publish",
     "version-packages": "changeset version",
-    "db:generate": "pnpm -F api db:generate",
-    "db:migrate": "pnpm -F api db:migrate",
-    "db:push": "pnpm -F api db:push",
-    "db:studio": "pnpm -F api db:studio",
-    "db:seed": "pnpm -F api db:seed"
+    "version-packages:ci": "changeset version && pnpm format",
+    "smoke:packed": "node scripts/smoke-packed.mjs",
+    "db:generate": "pnpm -F @reaatech/mcp-catalog-api db:generate",
+    "db:migrate": "pnpm -F @reaatech/mcp-catalog-api db:migrate",
+    "db:push": "pnpm -F @reaatech/mcp-catalog-api db:push",
+    "db:studio": "pnpm -F @reaatech/mcp-catalog-api db:studio",
+    "db:seed": "pnpm -F @reaatech/mcp-catalog-api db:seed"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.31.1",
-    "@types/node": "^26.0.1",
-    "@typescript-eslint/eslint-plugin": "^7.0.0",
-    "@typescript-eslint/parser": "^7.0.0",
-    "eslint": "^8.56.0",
-    "prettier": "^3.8.5",
-    "typescript": "^5.3.0"
+    "@biomejs/biome": "^2.6.11",
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.2.0",
+    "@types/node": "^26.6.12",
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=20.0.0",
-    "pnpm": ">=9.0.0"
-  }
+    "node": ">=22.18.0",
+    "pnpm": ">=12.30.1"
+  },
+  "packageManager": "pnpm@12.30.1"
 }

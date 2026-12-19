@@ -1,9 +1,15 @@
-import type { FastifyTypeProvider, FastifyPluginAsync, FastifyPluginOptions, RawServerBase, RawServerDefault } from 'fastify';
+import type {
+  FastifyPluginAsync,
+  FastifyPluginOptions,
+  FastifyTypeProvider,
+  RawServerBase,
+  RawServerDefault,
+} from 'fastify';
 import type { ZodType } from 'zod';
 
 export interface ZodV3TypeProvider extends FastifyTypeProvider {
-  validator: this["schema"] extends ZodType ? this["schema"]["_output"] : unknown;
-  serializer: this["schema"] extends ZodType ? this["schema"]["_input"] : unknown;
+  validator: this['schema'] extends ZodType ? this['schema']['_output'] : unknown;
+  serializer: this['schema'] extends ZodType ? this['schema']['_input'] : unknown;
 }
 
 export type FastifyPluginAsyncZodV3<

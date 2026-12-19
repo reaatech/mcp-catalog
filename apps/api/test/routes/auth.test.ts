@@ -1,9 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
-import { ZodV3TypeProvider, zValidatorCompiler, zSerializerCompiler } from '../../src/lib/type-provider.js';
+import Fastify from 'fastify';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type ZodV3TypeProvider,
+  zSerializerCompiler,
+  zValidatorCompiler,
+} from '../../src/lib/type-provider.js';
 import { authRoutes } from '../../src/routes/auth.js';
-import { generateToken, hashPassword, createRefreshTokenFamily } from '../../src/utils/auth.js';
+import { createRefreshTokenFamily, hashPassword, verifyToken } from '../../src/utils/auth.js';
 
 const mockDbState = {
   users: [] as any[],
@@ -14,17 +18,22 @@ const mockDbState = {
   updateResult: [] as any[],
 };
 
-vi.mock('../../src/db/index.js', () => ({
-  db: {
+vi.mock('../../src/db/index.js', () => {
+  const mockDb = {
     select: vi.fn(() => ({
       from: vi.fn((table: any) => ({
         where: vi.fn(() => ({
-          limit: vi.fn().mockResolvedValue(
-            table?.[Symbol.for('drizzle:Name')] === 'users' ? mockDbState.users :
-            table?.[Symbol.for('drizzle:Name')] === 'api_keys' ? mockDbState.apiKeys :
-            table?.[Symbol.for('drizzle:Name')] === 'refresh_token_families' ? mockDbState.refreshTokenFamilies :
-            []
-          ),
+          limit: vi
+            .fn()
+            .mockResolvedValue(
+              table?.[Symbol.for('drizzle:Name')] === 'users'
+                ? mockDbState.users
+                : table?.[Symbol.for('drizzle:Name')] === 'api_keys'
+                  ? mockDbState.apiKeys
+                  : table?.[Symbol.for('drizzle:Name')] === 'refresh_token_families'
+                    ? mockDbState.refreshTokenFamilies
+                    : [],
+            ),
         })),
       })),
     })),
@@ -35,14 +44,22 @@ vi.mock('../../src/db/index.js', () => ({
     })),
     update: vi.fn(() => ({
       set: vi.fn(() => ({
-        where: vi.fn().mockResolvedValue(undefined),
+        where: vi.fn(() => ({
+          returning: vi.fn().mockResolvedValue(mockDbState.updateResult),
+          then: (resolve: (value: undefined) => void) => Promise.resolve(undefined).then(resolve),
+        })),
       })),
     })),
     delete: vi.fn(() => ({
       where: vi.fn().mockResolvedValue(undefined),
     })),
-  },
-}));
+    transaction: vi.fn(),
+  };
+  mockDb.transaction.mockImplementation((callback: (tx: typeof mockDb) => unknown) =>
+    callback(mockDb),
+  );
+  return { db: mockDb };
+});
 
 async function buildTestApp(opts: { user?: { id: string; role: string } | null } = {}) {
   const { user = { id: '550e8400-e29b-41d4-a716-446655440000', role: 'developer' } } = opts;
@@ -169,9 +186,11 @@ describe('Auth Routes', () => {
     };
     mockDbState.users = [user];
     const { token: refreshToken, familyId } = await createRefreshTokenFamily(user.id);
+    const payload = verifyToken(refreshToken, 'refresh');
     mockDbState.refreshTokenFamilies = [
-      { family: familyId, revoked: null, userId: user.id },
+      { family: familyId, tokenId: payload.jti, revoked: null, userId: user.id },
     ];
+    mockDbState.updateResult = [{ family: familyId, tokenId: payload.jti, userId: user.id }];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -239,9 +258,12 @@ describe('Auth Routes', () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it('should forbid revoking another user\'s key', async () => {
+  it("should forbid revoking another user's key", async () => {
     mockDbState.apiKeys = [
-      { id: '550e8400-e29b-41d4-a716-446655440aaa', userId: '550e8400-e29b-41d4-a716-446655440bbb' },
+      {
+        id: '550e8400-e29b-41d4-a716-446655440aaa',
+        userId: '550e8400-e29b-41d4-a716-446655440bbb',
+      },
     ];
     const app = await buildTestApp();
     const response = await app.inject({
@@ -252,9 +274,12 @@ describe('Auth Routes', () => {
     expect(response.statusCode).toBe(403);
   });
 
-  it('should revoke the caller\'s own API key', async () => {
+  it("should revoke the caller's own API key", async () => {
     mockDbState.apiKeys = [
-      { id: '550e8400-e29b-41d4-a716-446655440aaa', userId: '550e8400-e29b-41d4-a716-446655440000' },
+      {
+        id: '550e8400-e29b-41d4-a716-446655440aaa',
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+      },
     ];
     const app = await buildTestApp();
     const response = await app.inject({
@@ -267,9 +292,14 @@ describe('Auth Routes', () => {
 
   it('should allow admin to revoke any API key', async () => {
     mockDbState.apiKeys = [
-      { id: '550e8400-e29b-41d4-a716-446655440aaa', userId: '550e8400-e29b-41d4-a716-446655440bbb' },
+      {
+        id: '550e8400-e29b-41d4-a716-446655440aaa',
+        userId: '550e8400-e29b-41d4-a716-446655440bbb',
+      },
     ];
-    const app = await buildTestApp({ user: { id: '550e8400-e29b-41d4-a716-446655440ccc', role: 'admin' } });
+    const app = await buildTestApp({
+      user: { id: '550e8400-e29b-41d4-a716-446655440ccc', role: 'admin' },
+    });
     const response = await app.inject({
       method: 'DELETE',
       url: '/api/v1/auth/api-keys/550e8400-e29b-41d4-a716-446655440aaa',

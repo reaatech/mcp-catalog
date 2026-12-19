@@ -40,6 +40,7 @@ pnpm update
 ### 2. Code Security Review Checklist
 
 #### Authentication & Authorization
+
 - [ ] All sensitive endpoints require authentication
 - [ ] API keys are properly hashed (bcrypt/scrypt)
 - [ ] JWT tokens have appropriate expiration
@@ -47,6 +48,7 @@ pnpm update
 - [ ] No hardcoded credentials
 
 #### Input Validation
+
 - [ ] All user inputs are validated with Zod schemas
 - [ ] SQL injection prevention (parameterized queries)
 - [ ] XSS prevention (output encoding)
@@ -54,6 +56,7 @@ pnpm update
 - [ ] File upload validation (type, size, content)
 
 #### Data Protection
+
 - [ ] Sensitive data is encrypted at rest
 - [ ] TLS/HTTPS enforced in production
 - [ ] No sensitive data in logs
@@ -61,6 +64,7 @@ pnpm update
 - [ ] Proper CORS configuration
 
 #### Session Management
+
 - [ ] Secure session configuration
 - [ ] Session timeout implemented
 - [ ] Session invalidation on logout
@@ -99,6 +103,7 @@ echo "✅ Security scan complete!"
 ### 4. Manual Security Review
 
 #### Review Authentication Flow
+
 ```typescript
 // ❌ Bad: No authentication
 fastify.get('/api/v1/admin/users', async (request, reply) => {
@@ -106,14 +111,19 @@ fastify.get('/api/v1/admin/users', async (request, reply) => {
 });
 
 // ✅ Good: Requires authentication and admin role
-fastify.get('/api/v1/admin/users', {
-  onRequest: [fastify.authenticate, fastify.requireAdmin]
-}, async (request, reply) => {
-  // Only authenticated admins can access
-});
+fastify.get(
+  '/api/v1/admin/users',
+  {
+    onRequest: [fastify.authenticate, fastify.requireAdmin],
+  },
+  async (request, reply) => {
+    // Only authenticated admins can access
+  },
+);
 ```
 
 #### Review Input Validation
+
 ```typescript
 // ❌ Bad: No validation
 fastify.post('/api/v1/servers', async (request, reply) => {
@@ -127,14 +137,19 @@ const createServerSchema = z.object({
   description: z.string().max(1000).optional(),
 });
 
-fastify.post('/api/v1/servers', {
-  schema: { body: createServerSchema }
-}, async (request, reply) => {
-  // Input is validated
-});
+fastify.post(
+  '/api/v1/servers',
+  {
+    schema: { body: createServerSchema },
+  },
+  async (request, reply) => {
+    // Input is validated
+  },
+);
 ```
 
 #### Review Database Queries
+
 ```typescript
 // ❌ Bad: SQL injection vulnerable
 const query = `SELECT * FROM servers WHERE name = '${name}'`;
@@ -156,7 +171,7 @@ await fastify.register(helmet, {
       defaultSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       scriptSrc: ["'self'"],
-      imgSrc: ["'self'", "data:", "https:"],
+      imgSrc: ["'self'", 'data:', 'https:'],
     },
   },
   hsts: {
@@ -188,10 +203,13 @@ Create `SECURITY_REPORT.md`:
 # Security Review Report
 
 ## Date: YYYY-MM-DD
+
 ## Reviewer: [Name]
+
 ## Scope: [Files/Features reviewed]
 
 ## Summary
+
 - Critical Issues: 0
 - High Issues: 0
 - Medium Issues: 0
@@ -200,12 +218,15 @@ Create `SECURITY_REPORT.md`:
 ## Findings
 
 ### Critical
+
 None found.
 
 ### High
+
 None found.
 
 ### Medium
+
 1. **Issue**: Description
    - **Location**: file.ts:line
    - **Impact**: What could happen
@@ -213,6 +234,7 @@ None found.
    - **Status**: Open/Fixed
 
 ### Low
+
 1. **Issue**: Description
    - **Location**: file.ts:line
    - **Impact**: Minor concern
@@ -220,11 +242,13 @@ None found.
    - **Status**: Open/Fixed
 
 ## Recommendations
+
 1. Implement [specific security measure]
 2. Update [dependency] to latest version
 3. Add [security feature]
 
 ## Next Review
+
 Scheduled for: YYYY-MM-DD
 ```
 
@@ -267,12 +291,14 @@ pnpm audit --audit-level moderate
 ## Common Vulnerabilities to Check
 
 ### 1. SQL Injection
+
 ```typescript
 // Always use parameterized queries with Drizzle
 await db.select().from(servers).where(eq(servers.id, id));
 ```
 
 ### 2. XSS (Cross-Site Scripting)
+
 ```typescript
 // Sanitize user content before rendering
 import DOMPurify from 'dompurify';
@@ -280,12 +306,14 @@ const clean = DOMPurify.sanitize(userInput);
 ```
 
 ### 3. CSRF (Cross-Site Request Forgery)
+
 ```typescript
 // Use CSRF tokens for state-changing requests
 await fastify.register(@fastify/csrf);
 ```
 
 ### 4. Broken Authentication
+
 ```typescript
 // Use strong password hashing
 import bcrypt from 'bcryptjs';
@@ -293,6 +321,7 @@ const hash = await bcrypt.hash(password, 12);
 ```
 
 ### 5. Sensitive Data Exposure
+
 ```typescript
 // Never log sensitive data
 logger.info({ userId: user.id }, 'User logged in'); // Good

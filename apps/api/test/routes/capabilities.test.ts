@@ -1,6 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify from 'fastify';
-import { ZodV3TypeProvider, zValidatorCompiler, zSerializerCompiler } from '../../src/lib/type-provider.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type ZodV3TypeProvider,
+  zSerializerCompiler,
+  zValidatorCompiler,
+} from '../../src/lib/type-provider.js';
 import { capabilityRoutes } from '../../src/routes/capabilities.js';
 
 const mockDbResults: Record<string, any[]> = {};
@@ -26,19 +30,19 @@ vi.mock('../../src/db/index.js', () => ({
     }),
     insert: vi.fn(() => ({
       values: vi.fn(() => ({
-        returning: vi.fn().mockResolvedValue(mockDbResults['insert'] || []),
+        returning: vi.fn().mockResolvedValue(mockDbResults.insert || []),
       })),
     })),
     update: vi.fn(() => ({
       set: vi.fn(() => ({
         where: vi.fn(() => ({
-          returning: vi.fn().mockResolvedValue(mockDbResults['update'] || []),
+          returning: vi.fn().mockResolvedValue(mockDbResults.update || []),
         })),
       })),
     })),
     delete: vi.fn(() => ({
       where: vi.fn(() => ({
-        returning: vi.fn().mockResolvedValue(mockDbResults['delete'] || []),
+        returning: vi.fn().mockResolvedValue(mockDbResults.delete || []),
       })),
     })),
   },
@@ -63,11 +67,13 @@ async function buildTestApp() {
 describe('Capability Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.keys(mockDbResults).forEach(k => delete mockDbResults[k]);
+    for (const key of Object.keys(mockDbResults)) {
+      delete mockDbResults[key];
+    }
   });
 
   it('should list capabilities', async () => {
-    mockDbResults['capabilities'] = [
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -78,7 +84,7 @@ describe('Capability Routes', () => {
         createdAt: new Date('2024-01-15T00:00:00Z'),
       },
     ];
-    mockDbResults['capabilities_count'] = [{ count: 1 }];
+    mockDbResults.capabilities_count = [{ count: 1 }];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -93,7 +99,7 @@ describe('Capability Routes', () => {
   });
 
   it('should get capability by id with tools and resources', async () => {
-    mockDbResults['capabilities'] = [
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -105,7 +111,7 @@ describe('Capability Routes', () => {
         createdAt: new Date('2024-01-15T00:00:00Z'),
       },
     ];
-    mockDbResults['tools'] = [
+    mockDbResults.tools = [
       {
         id: '550e8400-e29b-41d4-a716-446655440002',
         name: 'Find Record',
@@ -113,7 +119,7 @@ describe('Capability Routes', () => {
         inputSchema: { type: 'object' },
       },
     ];
-    mockDbResults['resources'] = [
+    mockDbResults.resources = [
       {
         id: '550e8400-e29b-41d4-a716-446655440003',
         uri: 'http://example.com/resource',
@@ -137,7 +143,7 @@ describe('Capability Routes', () => {
   });
 
   it('should create a capability', async () => {
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Test Server',
@@ -145,7 +151,7 @@ describe('Capability Routes', () => {
         status: 'healthy',
       },
     ];
-    mockDbResults['insert'] = [
+    mockDbResults.insert = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -172,7 +178,7 @@ describe('Capability Routes', () => {
   });
 
   it('should update a capability', async () => {
-    mockDbResults['capabilities'] = [
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -180,13 +186,13 @@ describe('Capability Routes', () => {
         category: 'database',
       },
     ];
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         registeredBy: '550e8400-e29b-41d4-a716-446655440000',
       },
     ];
-    mockDbResults['update'] = [
+    mockDbResults.update = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         name: 'Updated Query',
@@ -207,7 +213,7 @@ describe('Capability Routes', () => {
   });
 
   it('should delete a capability', async () => {
-    mockDbResults['capabilities'] = [
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -215,15 +221,13 @@ describe('Capability Routes', () => {
         category: 'database',
       },
     ];
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         registeredBy: '550e8400-e29b-41d4-a716-446655440000',
       },
     ];
-    mockDbResults['delete'] = [
-      { id: '550e8400-e29b-41d4-a716-446655440001' },
-    ];
+    mockDbResults.delete = [{ id: '550e8400-e29b-41d4-a716-446655440001' }];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -235,7 +239,7 @@ describe('Capability Routes', () => {
   });
 
   it('should return 404 for non-existent capability on delete', async () => {
-    mockDbResults['capabilities'] = [];
+    mockDbResults.capabilities = [];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -247,7 +251,7 @@ describe('Capability Routes', () => {
   });
 
   it('should return 404 for non-existent capability on update', async () => {
-    mockDbResults['capabilities'] = [];
+    mockDbResults.capabilities = [];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -260,20 +264,20 @@ describe('Capability Routes', () => {
   });
 
   it('should add a tool to a capability', async () => {
-    mockDbResults['capabilities'] = [
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Query Records',
       },
     ];
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         registeredBy: '550e8400-e29b-41d4-a716-446655440000',
       },
     ];
-    mockDbResults['insert'] = [
+    mockDbResults.insert = [
       {
         id: '550e8400-e29b-41d4-a716-446655440002',
         capabilityId: '550e8400-e29b-41d4-a716-446655440001',
@@ -298,7 +302,7 @@ describe('Capability Routes', () => {
   });
 
   it('should return 404 when adding tool to non-existent capability', async () => {
-    mockDbResults['capabilities'] = [];
+    mockDbResults.capabilities = [];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -314,20 +318,20 @@ describe('Capability Routes', () => {
   });
 
   it('should add a resource to a capability', async () => {
-    mockDbResults['capabilities'] = [
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Query Records',
       },
     ];
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         registeredBy: '550e8400-e29b-41d4-a716-446655440000',
       },
     ];
-    mockDbResults['insert'] = [
+    mockDbResults.insert = [
       {
         id: '550e8400-e29b-41d4-a716-446655440003',
         capabilityId: '550e8400-e29b-41d4-a716-446655440001',
@@ -353,7 +357,7 @@ describe('Capability Routes', () => {
   });
 
   it('should return 404 when adding resource to non-existent capability', async () => {
-    mockDbResults['capabilities'] = [];
+    mockDbResults.capabilities = [];
 
     const app = await buildTestApp();
     const response = await app.inject({

@@ -1,10 +1,13 @@
-import React from 'react';
+import type React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 
 const ROLE_HIERARCHY: Record<string, number> = { admin: 3, developer: 2, viewer: 1 };
 
-export const RequireAuth: React.FC<{ children: React.ReactNode; role?: 'admin' | 'developer' | 'viewer' }> = ({ children, role }) => {
+export const RequireAuth: React.FC<{
+  children: React.ReactNode;
+  role?: 'admin' | 'developer' | 'viewer';
+}> = ({ children, role }) => {
   const { user } = useAuth();
   const location = useLocation();
 

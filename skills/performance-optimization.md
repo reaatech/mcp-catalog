@@ -58,7 +58,7 @@ export function measureRenderTime(componentName: string, callback: () => void) {
 
 export function measureFetchTime(url: string) {
   const start = performance.now();
-  return fetch(url).then(response => {
+  return fetch(url).then((response) => {
     const end = performance.now();
     console.log(`GET ${url} completed in ${(end - start).toFixed(2)}ms`);
     return response;
@@ -74,14 +74,18 @@ Create migration for indexes:
 
 ```typescript
 // In schema
-export const servers = pgTable('servers', {
-  // ... columns
-}, (table) => ({
-  idxName: index('idx_servers_name').on(table.name),
-  idxStatus: index('idx_servers_status').on(table.status),
-  idxRegisteredAt: index('idx_servers_registered_at').on(table.registeredAt),
-  idxCategory: index('idx_capabilities_category').on(capabilities.category),
-}));
+export const servers = pgTable(
+  'servers',
+  {
+    // ... columns
+  },
+  (table) => ({
+    idxName: index('idx_servers_name').on(table.name),
+    idxStatus: index('idx_servers_status').on(table.status),
+    idxRegisteredAt: index('idx_servers_registered_at').on(table.registeredAt),
+    idxCategory: index('idx_capabilities_category').on(capabilities.category),
+  }),
+);
 ```
 
 #### Optimize Queries
@@ -90,7 +94,10 @@ export const servers = pgTable('servers', {
 // ❌ Bad: N+1 query problem
 const servers = await db.select().from(servers);
 for (const server of servers) {
-  const capabilities = await db.select().from(capabilities).where(eq(capabilities.serverId, server.id));
+  const capabilities = await db
+    .select()
+    .from(capabilities)
+    .where(eq(capabilities.serverId, server.id));
   server.capabilities = capabilities;
 }
 
@@ -129,7 +136,7 @@ export async function getCachedServers() {
 // Add pagination to large list endpoints
 fastify.get('/api/v1/servers', async (request, reply) => {
   const { limit = 20, offset = 0 } = request.query;
-  
+
   const [servers, total] = await Promise.all([
     db.select().from(servers).limit(limit).offset(offset),
     db.select({ count: count() }).from(servers),
@@ -231,7 +238,7 @@ export async function performanceMetrics(fastify: FastifyInstance) {
 
   fastify.addHook('onResponse', async (request, reply) => {
     const duration = performance.now() - (request as any).startTime;
-    
+
     fastify.metrics.histogram('request_duration_ms', duration, {
       route: reply.context.config.url,
       method: request.method,
@@ -246,14 +253,10 @@ export async function performanceMetrics(fastify: FastifyInstance) {
 ```typescript
 // Add detailed health check endpoint
 fastify.get('/health/deep', async () => {
-  const checks = await Promise.allSettled([
-    checkDatabase(),
-    checkRedis(),
-    checkExternalAPIs(),
-  ]);
+  const checks = await Promise.allSettled([checkDatabase(), checkRedis(), checkExternalAPIs()]);
 
-  const allHealthy = checks.every(c => c.status === 'fulfilled');
-  
+  const allHealthy = checks.every((c) => c.status === 'fulfilled');
+
   return {
     status: allHealthy ? 'healthy' : 'unhealthy',
     checks: checks.map((c, i) => ({
@@ -268,18 +271,21 @@ fastify.get('/health/deep', async () => {
 ## Performance Benchmarks
 
 ### API Response Times (Target)
+
 - Simple queries: < 50ms
 - Complex queries: < 200ms
 - Search operations: < 100ms
 - Health checks: < 30ms
 
 ### Web Performance (Target)
+
 - First Contentful Paint: < 1.5s
 - Time to Interactive: < 3.5s
 - Largest Contentful Paint: < 2.5s
 - Cumulative Layout Shift: < 0.1
 
 ### Database (Target)
+
 - Query execution: < 10ms average
 - Connection pool: < 100ms wait time
 - Index usage: > 95% of queries
@@ -326,12 +332,14 @@ npx lighthouse http://localhost:5173
 ## Common Optimizations
 
 ### 1. Database Query Optimization
+
 ```typescript
 // Use EXPLAIN to analyze queries
 EXPLAIN ANALYZE SELECT * FROM servers WHERE status = 'healthy';
 ```
 
 ### 2. API Response Caching
+
 ```typescript
 // Cache frequently requested data
 const cachedData = await redis.get(`servers:${serverId}`);
@@ -339,6 +347,7 @@ if (cachedData) return JSON.parse(cachedData);
 ```
 
 ### 3. Web Performance
+
 ```typescript
 // Preload critical resources
 <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>

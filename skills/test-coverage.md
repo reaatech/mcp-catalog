@@ -70,11 +70,11 @@ describe('RegistryService', () => {
 
     it('should throw error for duplicate server name', async () => {
       const serverData = { name: 'Existing Server', url: 'http://example.com' };
-      
+
       vi.mocked(db.insert).mockRejectedValue(new Error('duplicate key value'));
 
       await expect(registryService.createServer(serverData)).rejects.toThrow(
-        'Server name already exists'
+        'Server name already exists',
       );
     });
   });
@@ -82,7 +82,7 @@ describe('RegistryService', () => {
   describe('getServer', () => {
     it('should return server by ID', async () => {
       const mockServer = { id: 'uuid', name: 'Test Server', url: 'http://localhost:4000' };
-      
+
       vi.mocked(db.select).mockReturnValue({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -160,18 +160,13 @@ describe('Servers API Integration', () => {
     });
 
     it('should reject invalid server data', async () => {
-      await request(app.server)
-        .post('/api/v1/servers')
-        .send({ name: 'Missing URL' })
-        .expect(400);
+      await request(app.server).post('/api/v1/servers').send({ name: 'Missing URL' }).expect(400);
     });
   });
 
   describe('GET /api/v1/servers', () => {
     it('should list all servers', async () => {
-      const response = await request(app.server)
-        .get('/api/v1/servers')
-        .expect(200);
+      const response = await request(app.server).get('/api/v1/servers').expect(200);
 
       expect(response.body).toBeInstanceOf(Array);
       expect(response.body.length).toBeGreaterThan(0);
@@ -298,13 +293,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
-      exclude: [
-        'node_modules',
-        'test/**',
-        'dist/**',
-        '**/*.d.ts',
-        '**/*.config.ts',
-      ],
+      exclude: ['node_modules', 'test/**', 'dist/**', '**/*.d.ts', '**/*.config.ts'],
       thresholds: {
         global: {
           branches: 80,

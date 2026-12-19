@@ -65,11 +65,7 @@ export class HealthCheckService {
    */
   async checkServer(serverId: string): Promise<HealthCheckResult> {
     // Get server details
-    const [server] = await db
-      .select()
-      .from(servers)
-      .where(eq(servers.id, serverId))
-      .limit(1);
+    const [server] = await db.select().from(servers).where(eq(servers.id, serverId)).limit(1);
 
     if (!server) {
       throw new Error(`Server ${serverId} not found`);
@@ -101,11 +97,11 @@ export class HealthCheckService {
           break;
         } catch (error) {
           lastError = error as Error;
-          
+
           // Wait before retry (exponential backoff)
           if (attempt < this.config.retries!) {
             const backoff = this.config.backoffMs! * Math.pow(2, attempt - 1);
-            await new Promise(resolve => setTimeout(resolve, backoff));
+            await new Promise((resolve) => setTimeout(resolve, backoff));
           }
         }
       }
@@ -127,9 +123,7 @@ export class HealthCheckService {
       }
 
       // Check response status
-      const status = response.status >= 200 && response.status < 300
-        ? 'healthy'
-        : 'unhealthy';
+      const status = response.status >= 200 && response.status < 300 ? 'healthy' : 'unhealthy';
 
       const result: HealthCheckResult = {
         serverId,
@@ -141,10 +135,9 @@ export class HealthCheckService {
 
       await this.recordHealthCheck(result);
       return result;
-
     } catch (error) {
       const responseTimeMs = Date.now() - startTime;
-      
+
       const result: HealthCheckResult = {
         serverId,
         status: 'timeout',
@@ -193,7 +186,7 @@ export class HealthCheckService {
     }
 
     // Determine status based on recent checks
-    const healthyCount = recentChecks.filter(c => c.status === 'healthy').length;
+    const healthyCount = recentChecks.filter((c) => c.status === 'healthy').length;
     let newStatus: 'healthy' | 'unhealthy' | 'unknown' = 'unknown';
 
     if (healthyCount === recentChecks.length) {
@@ -202,11 +195,7 @@ export class HealthCheckService {
       newStatus = 'unhealthy';
     } else {
       // Mixed results - keep previous status or use majority
-      const [server] = await db
-        .select()
-        .from(servers)
-        .where(eq(servers.id, serverId))
-        .limit(1);
+      const [server] = await db.select().from(servers).where(eq(servers.id, serverId)).limit(1);
 
       newStatus = server?.status || 'unknown';
     }
@@ -240,14 +229,14 @@ export class HealthCheckService {
         and(
           isNull(servers.lastHealthCheck),
           sql`${servers.lastHealthCheck} < ${fiveMinutesAgo}`,
-          sql`${servers.lastHealthCheck} < ${new Date(now.getTime() - servers.healthCheckInterval * 1000)}`
-        )
+          sql`${servers.lastHealthCheck} < ${new Date(now.getTime() - servers.healthCheckInterval * 1000)}`,
+        ),
       );
 
     logger.info(`Found ${serversToCheck.length} servers to check`);
 
     const results = await Promise.allSettled(
-      serversToCheck.map(server => this.checkServer(server.id))
+      serversToCheck.map((server) => this.checkServer(server.id)),
     );
 
     const successfulResults: HealthCheckResult[] = [];
@@ -269,7 +258,7 @@ export class HealthCheckService {
     serverId: string,
     limit: number = 100,
     startTime?: Date,
-    endTime?: Date
+    endTime?: Date,
   ): Promise<HealthCheckResult[]> {
     const conditions = [eq(healthChecks.serverId, serverId)];
 
@@ -287,7 +276,7 @@ export class HealthCheckService {
       .orderBy(desc(healthChecks.checkedAt))
       .limit(limit);
 
-    return records.map(record => ({
+    return records.map((record) => ({
       serverId: record.serverId,
       status: record.status,
       responseTimeMs: record.responseTimeMs,
@@ -311,9 +300,9 @@ export class HealthCheckService {
 
     const summary = {
       total: allServers.length,
-      healthy: allServers.filter(s => s.status === 'healthy').length,
-      unhealthy: allServers.filter(s => s.status === 'unhealthy').length,
-      unknown: allServers.filter(s => s.status === 'unknown').length,
+      healthy: allServers.filter((s) => s.status === 'healthy').length,
+      unhealthy: allServers.filter((s) => s.status === 'unhealthy').length,
+      unknown: allServers.filter((s) => s.status === 'unknown').length,
     };
 
     // Calculate average response time from recent checks
@@ -323,11 +312,12 @@ export class HealthCheckService {
       .where(gt(healthChecks.checkedAt, new Date(Date.now() - 24 * 60 * 60 * 1000)))
       .limit(1000);
 
-    const avgResponseTime = recentChecks.length > 0
-      ? Math.round(
-          recentChecks.reduce((sum, c) => sum + c.responseTimeMs, 0) / recentChecks.length
-        )
-      : 0;
+    const avgResponseTime =
+      recentChecks.length > 0
+        ? Math.round(
+            recentChecks.reduce((sum, c) => sum + c.responseTimeMs, 0) / recentChecks.length,
+          )
+        : 0;
 
     return {
       ...summary,
@@ -365,10 +355,10 @@ export class HealthCheckScheduler {
     }
 
     logger.info(`Starting health check scheduler (interval: ${this.checkIntervalMs}ms)`);
-    
+
     // Run immediately on start
     this.runChecks();
-    
+
     // Then run on interval
     this.interval = setInterval(() => {
       this.runChecks();
@@ -400,27 +390,26 @@ export class HealthCheckScheduler {
 
     try {
       logger.info('Starting health check run');
-      
+
       const results = await healthCheckService.checkDueServers();
-      
+
       const duration = Date.now() - startTime;
-      const healthyCount = results.filter(r => r.status === 'healthy').length;
-      const unhealthyCount = results.filter(r => r.status !== 'healthy').length;
+      const healthyCount = results.filter((r) => r.status === 'healthy').length;
+      const unhealthyCount = results.filter((r) => r.status !== 'healthy').length;
 
       logger.info(
         `Health check run completed in ${duration}ms: ` +
-        `${results.length} checked, ${healthyCount} healthy, ${unhealthyCount} unhealthy`
+          `${results.length} checked, ${healthyCount} healthy, ${unhealthyCount} unhealthy`,
       );
 
       // Log any unhealthy servers
       results
-        .filter(r => r.status !== 'healthy')
-        .forEach(r => {
+        .filter((r) => r.status !== 'healthy')
+        .forEach((r) => {
           logger.warn(
-            `Server ${r.serverId} is ${r.status}: ${r.errorMessage || `HTTP ${r.statusCode}`}`
+            `Server ${r.serverId} is ${r.status}: ${r.errorMessage || `HTTP ${r.statusCode}`}`,
           );
         });
-
     } catch (error) {
       logger.error('Health check run failed:', error);
     } finally {
@@ -459,139 +448,157 @@ import { eq } from 'drizzle-orm';
 
 export const healthRoutes: FastifyPluginAsync = async (fastify) => {
   // Get health summary
-  fastify.get('/summary', {
-    schema: {
-      description: 'Get health summary for all servers',
-      tags: ['health'],
-      response: {
-        200: z.object({
-          total: z.number(),
-          healthy: z.number(),
-          unhealthy: z.number(),
-          unknown: z.number(),
-          averageResponseTime: z.number(),
-        }),
+  fastify.get(
+    '/summary',
+    {
+      schema: {
+        description: 'Get health summary for all servers',
+        tags: ['health'],
+        response: {
+          200: z.object({
+            total: z.number(),
+            healthy: z.number(),
+            unhealthy: z.number(),
+            unknown: z.number(),
+            averageResponseTime: z.number(),
+          }),
+        },
       },
+      onRequest: [], // Add auth decorators when available: [fastify.authenticate]
     },
-    onRequest: [], // Add auth decorators when available: [fastify.authenticate]
-  }, async (request, reply) => {
-    const summary = await healthCheckService.getHealthSummary();
-    return reply.send(summary);
-  });
+    async (request, reply) => {
+      const summary = await healthCheckService.getHealthSummary();
+      return reply.send(summary);
+    },
+  );
 
   // Get health history for a server
-  fastify.get('/history/:serverId', {
-    schema: {
-      description: 'Get health check history for a specific server',
-      tags: ['health'],
-      params: z.object({
-        serverId: z.string().uuid(),
-      }),
-      querystring: z.object({
-        limit: z.coerce.number().min(1).max(1000).default(100).optional(),
-        startTime: z.coerce.date().optional(),
-        endTime: z.coerce.date().optional(),
-      }),
-      response: {
-        200: z.array(z.object({
+  fastify.get(
+    '/history/:serverId',
+    {
+      schema: {
+        description: 'Get health check history for a specific server',
+        tags: ['health'],
+        params: z.object({
           serverId: z.string().uuid(),
-          status: z.enum(['healthy', 'unhealthy', 'timeout', 'error']),
-          responseTimeMs: z.number(),
-          statusCode: z.number().optional(),
-          errorMessage: z.string().optional(),
-          checkedAt: z.string().datetime(),
-        })),
+        }),
+        querystring: z.object({
+          limit: z.coerce.number().min(1).max(1000).default(100).optional(),
+          startTime: z.coerce.date().optional(),
+          endTime: z.coerce.date().optional(),
+        }),
+        response: {
+          200: z.array(
+            z.object({
+              serverId: z.string().uuid(),
+              status: z.enum(['healthy', 'unhealthy', 'timeout', 'error']),
+              responseTimeMs: z.number(),
+              statusCode: z.number().optional(),
+              errorMessage: z.string().optional(),
+              checkedAt: z.string().datetime(),
+            }),
+          ),
+        },
       },
+      onRequest: [fastify.authenticate],
     },
-    onRequest: [fastify.authenticate],
-  }, async (request, reply) => {
-    const { serverId } = request.params;
-    const { limit, startTime, endTime } = request.query;
+    async (request, reply) => {
+      const { serverId } = request.params;
+      const { limit, startTime, endTime } = request.query;
 
-    const history = await healthCheckService.getHealthHistory(
-      serverId,
-      limit,
-      startTime,
-      endTime
-    );
+      const history = await healthCheckService.getHealthHistory(
+        serverId,
+        limit,
+        startTime,
+        endTime,
+      );
 
-    return reply.send(history);
-  });
+      return reply.send(history);
+    },
+  );
 
   // Trigger manual health check
-  fastify.post('/:serverId/check', {
-    schema: {
-      description: 'Trigger an immediate health check for a server',
-      tags: ['health'],
-      params: z.object({
-        serverId: z.string().uuid(),
-      }),
-      response: {
-        200: z.object({
+  fastify.post(
+    '/:serverId/check',
+    {
+      schema: {
+        description: 'Trigger an immediate health check for a server',
+        tags: ['health'],
+        params: z.object({
           serverId: z.string().uuid(),
-          status: z.enum(['healthy', 'unhealthy', 'timeout', 'error']),
-          responseTimeMs: z.number(),
-          statusCode: z.number().optional(),
-          errorMessage: z.string().optional(),
-          checkedAt: z.string().datetime(),
         }),
+        response: {
+          200: z.object({
+            serverId: z.string().uuid(),
+            status: z.enum(['healthy', 'unhealthy', 'timeout', 'error']),
+            responseTimeMs: z.number(),
+            statusCode: z.number().optional(),
+            errorMessage: z.string().optional(),
+            checkedAt: z.string().datetime(),
+          }),
+        },
       },
+      onRequest: [], // Add auth decorators when available: [fastify.authenticate, fastify.requireAdmin]
     },
-    onRequest: [], // Add auth decorators when available: [fastify.authenticate, fastify.requireAdmin]
-  }, async (request, reply) => {
-    const { serverId } = request.params;
-    const result = await healthCheckService.checkServer(serverId);
-    return reply.send(result);
-  });
+    async (request, reply) => {
+      const { serverId } = request.params;
+      const result = await healthCheckService.checkServer(serverId);
+      return reply.send(result);
+    },
+  );
 
   // Get server health status (quick check)
-  fastify.get('/servers/:serverId', {
-    schema: {
-      description: 'Get current health status for a server',
-      tags: ['health'],
-      params: z.object({
-        serverId: z.string().uuid(),
-      }),
-      response: {
-        200: z.object({
+  fastify.get(
+    '/servers/:serverId',
+    {
+      schema: {
+        description: 'Get current health status for a server',
+        tags: ['health'],
+        params: z.object({
           serverId: z.string().uuid(),
-          status: z.enum(['healthy', 'unhealthy', 'unknown']),
-          lastHealthCheck: z.string().datetime().nullable(),
-          healthCheckInterval: z.number(),
-          nextCheckDue: z.string().datetime().nullable(),
         }),
+        response: {
+          200: z.object({
+            serverId: z.string().uuid(),
+            status: z.enum(['healthy', 'unhealthy', 'unknown']),
+            lastHealthCheck: z.string().datetime().nullable(),
+            healthCheckInterval: z.number(),
+            nextCheckDue: z.string().datetime().nullable(),
+          }),
+        },
       },
     },
-  }, async (request, reply) => {
-    const { serverId } = request.params;
-    
-    const [server] = await fastify.db
-      .select({
-        id: servers.id,
-        status: servers.status,
-        lastHealthCheck: servers.lastHealthCheck,
-        healthCheckInterval: servers.healthCheckInterval,
-      })
-      .from(servers)
-      .where(eq(servers.id, serverId))
-      .limit(1);
+    async (request, reply) => {
+      const { serverId } = request.params;
 
-    if (!server) {
-      return reply.code(404).send({ error: 'Server not found' });
-    }
+      const [server] = await fastify.db
+        .select({
+          id: servers.id,
+          status: servers.status,
+          lastHealthCheck: servers.lastHealthCheck,
+          healthCheckInterval: servers.healthCheckInterval,
+        })
+        .from(servers)
+        .where(eq(servers.id, serverId))
+        .limit(1);
 
-    const nextCheckDue = server.lastHealthCheck
-      ? new Date(server.lastHealthCheck.getTime() + server.healthCheckInterval * 1000)
-      : null;
+      if (!server) {
+        return reply.code(404).send({ error: 'Server not found' });
+      }
 
-    return reply.send({
-      serverId: server.id,
-      status: server.status,
-      lastHealthCheck: server.lastHealthCheck?.toISOString() || null,
-      healthCheckInterval: server.healthCheckInterval,
-      nextCheckDue: nextCheckDue?.toISOString() || null,
-    });
-  });
+      const nextCheckDue = server.lastHealthCheck
+        ? new Date(server.lastHealthCheck.getTime() + server.healthCheckInterval * 1000)
+        : null;
+
+      return reply.send({
+        serverId: server.id,
+        status: server.status,
+        lastHealthCheck: server.lastHealthCheck?.toISOString() || null,
+        healthCheckInterval: server.healthCheckInterval,
+        nextCheckDue: nextCheckDue?.toISOString() || null,
+      });
+    },
+  );
 };
 ```
 
@@ -679,11 +686,7 @@ describe('HealthCheckService', () => {
     }
 
     // Check server status
-    const [server] = await db
-      .select()
-      .from(servers)
-      .where(eq(servers.id, testServerId))
-      .limit(1);
+    const [server] = await db.select().from(servers).where(eq(servers.id, testServerId)).limit(1);
 
     expect(server.status).toBe('healthy');
   });
@@ -740,6 +743,7 @@ pnpm -F api test
 **User**: "Implement health monitoring for MCP servers"
 
 **Agent**:
+
 1. Creates HealthCheckService with retry logic
 2. Implements scheduler for periodic checks
 3. Adds API endpoints for health data
@@ -748,6 +752,7 @@ pnpm -F api test
 6. Writes comprehensive tests
 
 **Expected Output**:
+
 ```
 ✅ HealthCheckService created
 ✅ HealthCheckScheduler created
