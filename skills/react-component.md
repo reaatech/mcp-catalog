@@ -382,7 +382,7 @@ export function useServers(options: UseServersOptions = {}): UseServersResult {
       if (search) params.append('q', search);
 
       const response = await fetch(`/api/v1/servers?${params.toString()}`);
-      
+
       if (!response.ok) {
         throw new Error(`Failed to fetch servers: ${response.statusText}`);
       }
@@ -651,6 +651,7 @@ pnpm -F web storybook
 **User**: "Create a component to display MCP server information"
 
 **Agent**:
+
 1. Creates ServerCard component with all props
 2. Creates supporting HealthBadge and CapabilityTags components
 3. Defines TypeScript types
@@ -659,6 +660,7 @@ pnpm -F web storybook
 6. Adds Storybook stories
 
 **Expected Output**:
+
 ```
 ✅ ServerCard component created
 ✅ HealthBadge component created
@@ -697,6 +699,7 @@ Coverage: 95%
 ## Component Patterns
 
 ### Container Component
+
 ```typescript
 export const ServerList: React.FC = () => {
   const { servers, loading, error } = useServers();
@@ -715,6 +718,7 @@ export const ServerList: React.FC = () => {
 ```
 
 ### Form Component
+
 ```typescript
 export const ServerForm: React.FC<{ onSubmit: (data: ServerData) => void }> = ({
   onSubmit,
@@ -739,6 +743,7 @@ export const ServerForm: React.FC<{ onSubmit: (data: ServerData) => void }> = ({
 ```
 
 ### Modal Component
+
 ```typescript
 export const Modal: React.FC<{
   isOpen: boolean;

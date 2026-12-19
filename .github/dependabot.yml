@@ -7,70 +7,33 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/Chicago"
-    open-pull-requests-limit: 10
-    allow:
-      - dependency-type: "all"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-minor"]
+    versioning-strategy: increase
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+      include: "scope"
+    groups:
+      patch-updates:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+        patterns:
+          - "*"
+      minor-updates:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+        patterns:
+          - "*"
+      major-updates:
+        applies-to: version-updates
+        update-types:
+          - "major"
+        patterns:
+          - "*"
     labels:
       - "dependencies"
-      - "npm"
-    commit-message:
-      prefix: "chore"
-      prefix-development: "chore"
-      include: "scope"
-
-  - package-ecosystem: "docker"
-    directory: "/apps/api"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "America/Chicago"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-minor"]
-    labels:
-      - "dependencies"
-      - "docker"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-
-  - package-ecosystem: "docker"
-    directory: "/apps/mcp-server"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "America/Chicago"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-minor"]
-    labels:
-      - "dependencies"
-      - "docker"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-
-  - package-ecosystem: "docker"
-    directory: "/apps/web"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "America/Chicago"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-minor"]
-    labels:
-      - "dependencies"
-      - "docker"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
+    open-pull-requests-limit: 15
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -79,12 +42,28 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/Chicago"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-minor"]
-    labels:
-      - "dependencies"
-      - "ci"
     commit-message:
       prefix: "ci"
       include: "scope"
+    groups:
+      ci-patch-updates:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+        patterns:
+          - "*"
+      ci-minor-updates:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+        patterns:
+          - "*"
+      ci-major-updates:
+        applies-to: version-updates
+        update-types:
+          - "major"
+        patterns:
+          - "*"
+    labels:
+      - "dependencies"
+      - "ci"

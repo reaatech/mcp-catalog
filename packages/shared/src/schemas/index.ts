@@ -11,7 +11,7 @@ export const createServerSchema = z.object({
   description: z.string().max(1000).optional(),
   healthEndpoint: z.string().url().optional(),
   healthCheckInterval: z.number().int().min(10).max(3600).default(60),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateServerSchema = createServerSchema.partial();
@@ -21,14 +21,14 @@ export const createCapabilitySchema = z.object({
   description: z.string().max(1000).optional(),
   category: z.string().min(1).max(100),
   tags: z.array(z.string()).default([]),
-  schema: z.record(z.unknown()).optional(),
+  schema: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const createToolSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(1000).optional(),
-  inputSchema: z.record(z.unknown()),
-  outputSchema: z.record(z.unknown()).optional(),
+  inputSchema: z.record(z.string(), z.unknown()),
+  outputSchema: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const createResourceSchema = z.object({
@@ -36,7 +36,7 @@ export const createResourceSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(1000).optional(),
   mimeType: z.string().max(100).optional(),
-  schema: z.record(z.unknown()).optional(),
+  schema: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const createUserSchema = z.object({
@@ -47,7 +47,7 @@ export const createUserSchema = z.object({
 
 export const createApiKeySchema = z.object({
   name: z.string().min(1).max(255),
-  permissions: z.record(z.unknown()).optional(),
+  permissions: z.record(z.string(), z.unknown()).optional(),
   expiresAt: z.string().datetime().optional(),
 });
 

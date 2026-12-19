@@ -1,6 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify from 'fastify';
-import { ZodV3TypeProvider, zValidatorCompiler, zSerializerCompiler } from '../../src/lib/type-provider.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type ZodV3TypeProvider,
+  zSerializerCompiler,
+  zValidatorCompiler,
+} from '../../src/lib/type-provider.js';
 import { serverRoutes } from '../../src/routes/servers.js';
 
 const mockDbResults: Record<string, any[]> = {};
@@ -40,13 +44,13 @@ vi.mock('../../src/db/index.js', () => ({
     update: vi.fn(() => ({
       set: vi.fn(() => ({
         where: vi.fn(() => ({
-          returning: vi.fn().mockResolvedValue(mockDbResults['update'] || []),
+          returning: vi.fn().mockResolvedValue(mockDbResults.update || []),
         })),
       })),
     })),
     delete: vi.fn(() => ({
       where: vi.fn(() => ({
-        returning: vi.fn().mockResolvedValue(mockDbResults['delete'] || []),
+        returning: vi.fn().mockResolvedValue(mockDbResults.delete || []),
       })),
     })),
   },
@@ -76,11 +80,13 @@ async function buildTestApp(opts: { authenticated?: boolean } = {}) {
 describe('Server Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.keys(mockDbResults).forEach(k => delete mockDbResults[k]);
+    for (const key of Object.keys(mockDbResults)) {
+      delete mockDbResults[key];
+    }
   });
 
   it('should list servers', async () => {
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Test Server',
@@ -90,7 +96,7 @@ describe('Server Routes', () => {
         registeredAt: new Date('2024-01-15'),
       },
     ];
-    mockDbResults['servers_count'] = [{ count: 1 }];
+    mockDbResults.servers_count = [{ count: 1 }];
 
     const app = await buildTestApp();
     const response = await app.inject({
@@ -105,7 +111,7 @@ describe('Server Routes', () => {
   });
 
   it('should get server by id', async () => {
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Test Server',
@@ -120,7 +126,7 @@ describe('Server Routes', () => {
         updatedAt: new Date('2024-01-15'),
       },
     ];
-    mockDbResults['capabilities'] = [
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         name: 'Query Records',
@@ -143,7 +149,7 @@ describe('Server Routes', () => {
   });
 
   it('should return 404 for non-existent server', async () => {
-    mockDbResults['servers'] = [];
+    mockDbResults.servers = [];
     const app = await buildTestApp();
     const response = await app.inject({
       method: 'GET',
@@ -206,13 +212,13 @@ describe('Server Routes', () => {
   });
 
   it('should update a server when authenticated', async () => {
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         registeredBy: '550e8400-e29b-41d4-a716-446655440000',
       },
     ];
-    mockDbResults['update'] = [
+    mockDbResults.update = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Updated Server',
@@ -246,13 +252,13 @@ describe('Server Routes', () => {
   });
 
   it('should delete a server when authenticated', async () => {
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         registeredBy: '550e8400-e29b-41d4-a716-446655440000',
       },
     ];
-    mockDbResults['delete'] = [{ id: '550e8400-e29b-41d4-a716-446655440000' }];
+    mockDbResults.delete = [{ id: '550e8400-e29b-41d4-a716-446655440000' }];
     const app = await buildTestApp();
     const response = await app.inject({
       method: 'DELETE',
@@ -263,7 +269,7 @@ describe('Server Routes', () => {
   });
 
   it('should return 404 for non-existent server on delete', async () => {
-    mockDbResults['delete'] = [];
+    mockDbResults.delete = [];
     const app = await buildTestApp();
     const response = await app.inject({
       method: 'DELETE',
@@ -274,7 +280,7 @@ describe('Server Routes', () => {
   });
 
   it('should return 404 for non-existent server on update', async () => {
-    mockDbResults['servers'] = [];
+    mockDbResults.servers = [];
     const app = await buildTestApp();
     const response = await app.inject({
       method: 'PUT',

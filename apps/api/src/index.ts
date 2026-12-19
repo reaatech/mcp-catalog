@@ -1,8 +1,8 @@
 import { buildApp } from './app.js';
 import { env } from './config.js';
-import { logger } from './utils/logger.js';
-import { healthCheckScheduler } from './services/healthCheckScheduler.js';
 import { pool } from './db/index.js';
+import { healthCheckScheduler } from './services/healthCheckScheduler.js';
+import { logger } from './utils/logger.js';
 
 async function main() {
   const app = await buildApp();

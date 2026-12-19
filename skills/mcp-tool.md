@@ -47,10 +47,7 @@ const TOOLS: Tool[] = [
 ];
 
 // Tool handlers
-const TOOL_HANDLERS: Record<
-  string,
-  (args: Record<string, unknown>) => Promise<unknown>
-> = {
+const TOOL_HANDLERS: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
   catalog_search: catalogSearchTool.handler,
   catalog_get_server: catalogGetServerTool.handler,
   catalog_list_capabilities: catalogListCapabilitiesTool.handler,
@@ -70,7 +67,7 @@ async function main() {
         resources: {},
         prompts: {},
       },
-    }
+    },
   );
 
   // List tools handler
@@ -81,7 +78,7 @@ async function main() {
   // Call tool handler
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
-    
+
     if (!TOOL_HANDLERS[name]) {
       throw new Error(`Unknown tool: ${name}`);
     }
@@ -111,7 +108,7 @@ async function main() {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  
+
   console.error('MCP Catalog server running on stdio');
 }
 
@@ -137,9 +134,10 @@ export interface CatalogSearchArgs {
   offset?: number;
 }
 
-export const catalogSearchTool: Tool & { handler: (args: CatalogSearchArgs) => Promise<unknown> } = {
-  name: 'catalog_search',
-  description: `Search the MCP catalog for servers and capabilities.
+export const catalogSearchTool: Tool & { handler: (args: CatalogSearchArgs) => Promise<unknown> } =
+  {
+    name: 'catalog_search',
+    description: `Search the MCP catalog for servers and capabilities.
 
 Use this tool to find MCP servers by capability, category, or keywords.
 Perfect for discovering tools that can perform specific tasks like:
@@ -148,98 +146,99 @@ Perfect for discovering tools that can perform specific tasks like:
 - "Search for file system capabilities"
 
 The search covers server names, descriptions, capability names, and tags.`,
-  
-  inputSchema: {
-    type: 'object',
-    properties: {
-      q: {
-        type: 'string',
-        description: 'Search query - keywords to search for in server names, descriptions, and capabilities',
+
+    inputSchema: {
+      type: 'object',
+      properties: {
+        q: {
+          type: 'string',
+          description:
+            'Search query - keywords to search for in server names, descriptions, and capabilities',
+        },
+        category: {
+          type: 'string',
+          description: 'Filter by category (e.g., "database", "filesystem", "search", "crm")',
+        },
+        tags: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Filter by specific tags (e.g., ["sql", "postgresql"])',
+        },
+        status: {
+          type: 'string',
+          enum: ['healthy', 'unhealthy', 'unknown'],
+          description: 'Filter by server health status',
+        },
+        limit: {
+          type: 'number',
+          minimum: 1,
+          maximum: 100,
+          default: 20,
+          description: 'Maximum number of results to return',
+        },
+        offset: {
+          type: 'number',
+          minimum: 0,
+          default: 0,
+          description: 'Number of results to skip for pagination',
+        },
       },
-      category: {
-        type: 'string',
-        description: 'Filter by category (e.g., "database", "filesystem", "search", "crm")',
-      },
-      tags: {
-        type: 'array',
-        items: { type: 'string' },
-        description: 'Filter by specific tags (e.g., ["sql", "postgresql"])',
-      },
-      status: {
-        type: 'string',
-        enum: ['healthy', 'unhealthy', 'unknown'],
-        description: 'Filter by server health status',
-      },
-      limit: {
-        type: 'number',
-        minimum: 1,
-        maximum: 100,
-        default: 20,
-        description: 'Maximum number of results to return',
-      },
-      offset: {
-        type: 'number',
-        minimum: 0,
-        default: 0,
-        description: 'Number of results to skip for pagination',
-      },
+      required: ['q'],
     },
-    required: ['q'],
-  },
 
-  handler: async (args: CatalogSearchArgs) => {
-    const { q, category, tags, status, limit = 20, offset = 0 } = args;
+    handler: async (args: CatalogSearchArgs) => {
+      const { q, category, tags, status, limit = 20, offset = 0 } = args;
 
-    // Build query parameters
-    const params = new URLSearchParams();
-    params.append('q', q);
-    if (category) params.append('category', category);
-    if (tags) tags.forEach(tag => params.append('tags', tag));
-    if (status) params.append('status', status);
-    params.append('limit', limit.toString());
-    params.append('offset', offset.toString());
+      // Build query parameters
+      const params = new URLSearchParams();
+      params.append('q', q);
+      if (category) params.append('category', category);
+      if (tags) tags.forEach((tag) => params.append('tags', tag));
+      if (status) params.append('status', status);
+      params.append('limit', limit.toString());
+      params.append('offset', offset.toString());
 
-    // Call catalog API
-    const catalogUrl = process.env.CATALOG_API_URL || 'http://localhost:3000';
-    const response = await fetch(`${catalogUrl}/api/v1/search?${params.toString()}`);
+      // Call catalog API
+      const catalogUrl = process.env.CATALOG_API_URL || 'http://localhost:3000';
+      const response = await fetch(`${catalogUrl}/api/v1/search?${params.toString()}`);
 
-    if (!response.ok) {
-      throw new Error(`Search failed: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-
-    // Format results for display
-    if (!data.results || data.results.length === 0) {
-      return `No servers found matching "${q}". Try different keywords or remove filters.`;
-    }
-
-    let resultText = `Found ${data.total || data.results.length} server(s) matching "${q}":\n\n`;
-
-    data.results.forEach((server: any, index: number) => {
-      resultText += `${index + 1}. **${server.name}** (${server.status})\n`;
-      resultText += `   ${server.description || 'No description'}\n`;
-      resultText += `   URL: ${server.url}\n`;
-      
-      if (server.capabilities && server.capabilities.length > 0) {
-        resultText += `   Capabilities: ${server.capabilities.map((c: any) => c.name).join(', ')}\n`;
+      if (!response.ok) {
+        throw new Error(`Search failed: ${response.statusText}`);
       }
-      
-      if (server.tags && server.tags.length > 0) {
-        resultText += `   Tags: ${server.tags.join(', ')}\n`;
+
+      const data = await response.json();
+
+      // Format results for display
+      if (!data.results || data.results.length === 0) {
+        return `No servers found matching "${q}". Try different keywords or remove filters.`;
       }
-      
-      resultText += '\n';
-    });
 
-    // Add pagination info
-    if (data.pagination?.hasMore) {
-      resultText += `Showing ${data.results.length} of ${data.total} results. Use offset parameter to see more.`;
-    }
+      let resultText = `Found ${data.total || data.results.length} server(s) matching "${q}":\n\n`;
 
-    return resultText;
-  },
-};
+      data.results.forEach((server: any, index: number) => {
+        resultText += `${index + 1}. **${server.name}** (${server.status})\n`;
+        resultText += `   ${server.description || 'No description'}\n`;
+        resultText += `   URL: ${server.url}\n`;
+
+        if (server.capabilities && server.capabilities.length > 0) {
+          resultText += `   Capabilities: ${server.capabilities.map((c: any) => c.name).join(', ')}\n`;
+        }
+
+        if (server.tags && server.tags.length > 0) {
+          resultText += `   Tags: ${server.tags.join(', ')}\n`;
+        }
+
+        resultText += '\n';
+      });
+
+      // Add pagination info
+      if (data.pagination?.hasMore) {
+        resultText += `Showing ${data.results.length} of ${data.total} results. Use offset parameter to see more.`;
+      }
+
+      return resultText;
+    },
+  };
 ```
 
 ### 3. Create Get Server Details Tool
@@ -254,7 +253,9 @@ export interface CatalogGetServerArgs {
   include?: 'capabilities' | 'tools' | 'resources' | 'all';
 }
 
-export const catalogGetServerTool: Tool & { handler: (args: CatalogGetServerArgs) => Promise<unknown> } = {
+export const catalogGetServerTool: Tool & {
+  handler: (args: CatalogGetServerArgs) => Promise<unknown>;
+} = {
   name: 'catalog_get_server',
   description: `Get detailed information about a specific MCP server.
 
@@ -268,7 +269,7 @@ You can specify what additional information to include:
 - 'all': Include everything
 
 Example: "Get details for the Salesforce MCP server with all capabilities"`,
-  
+
   inputSchema: {
     type: 'object',
     properties: {
@@ -290,7 +291,7 @@ Example: "Get details for the Salesforce MCP server with all capabilities"`,
 
     const catalogUrl = process.env.CATALOG_API_URL || 'http://localhost:3000';
     const params = include ? `?include=${include}` : '';
-    
+
     const response = await fetch(`${catalogUrl}/api/v1/servers/${serverId}${params}`);
 
     if (response.status === 404) {
@@ -306,7 +307,7 @@ Example: "Get details for the Salesforce MCP server with all capabilities"`,
     let resultText = `# ${server.name}\n\n`;
     resultText += `**Status:** ${server.status}\n`;
     resultText += `**URL:** ${server.url}\n`;
-    
+
     if (server.description) {
       resultText += `\n${server.description}\n`;
     }
@@ -316,11 +317,11 @@ Example: "Get details for the Salesforce MCP server with all capabilities"`,
 
     if (server.capabilities && server.capabilities.length > 0) {
       resultText += `\n## Capabilities (${server.capabilities.length})\n\n`;
-      
+
       server.capabilities.forEach((cap: any) => {
         resultText += `### ${cap.name}\n`;
         resultText += `**Category:** ${cap.category}\n`;
-        
+
         if (cap.description) {
           resultText += `${cap.description}\n`;
         }
@@ -362,7 +363,9 @@ export interface CatalogListCapabilitiesArgs {
   offset?: number;
 }
 
-export const catalogListCapabilitiesTool: Tool & { handler: (args: CatalogListCapabilitiesArgs) => Promise<unknown> } = {
+export const catalogListCapabilitiesTool: Tool & {
+  handler: (args: CatalogListCapabilitiesArgs) => Promise<unknown>;
+} = {
   name: 'catalog_list_capabilities',
   description: `List all available capabilities in the MCP catalog.
 
@@ -370,7 +373,7 @@ Use this tool to browse what types of tools and services are available across al
 Capabilities are grouped by category (database, filesystem, search, CRM, etc.).
 
 This is useful when you want to explore what's available without a specific search query.`,
-  
+
   inputSchema: {
     type: 'object',
     properties: {
@@ -413,7 +416,7 @@ This is useful when you want to explore what's available without a specific sear
     const capabilities = data.data || data;
 
     if (capabilities.length === 0) {
-      return category 
+      return category
         ? `No capabilities found in category "${category}".`
         : 'No capabilities found in the catalog.';
     }
@@ -432,11 +435,11 @@ This is useful when you want to explore what's available without a specific sear
 
     Object.entries(grouped).forEach(([category, caps]) => {
       resultText += `## ${category.charAt(0).toUpperCase() + category.slice(1)}\n\n`;
-      
+
       caps.forEach((cap: any) => {
         resultText += `### ${cap.name}\n`;
         resultText += `**Server:** ${cap.server?.name || cap.serverId}\n`;
-        
+
         if (cap.description) {
           resultText += `${cap.description}\n`;
         }
@@ -465,7 +468,9 @@ export interface CatalogCheckHealthArgs {
   serverId: string;
 }
 
-export const catalogCheckHealthTool: Tool & { handler: (args: CatalogCheckHealthArgs) => Promise<unknown> } = {
+export const catalogCheckHealthTool: Tool & {
+  handler: (args: CatalogCheckHealthArgs) => Promise<unknown>;
+} = {
   name: 'catalog_check_health',
   description: `Check the health status of a registered MCP server.
 
@@ -476,7 +481,7 @@ Useful for:
 - Verifying a server is online before using its tools
 - Monitoring server availability
 - Troubleshooting connectivity issues`,
-  
+
   inputSchema: {
     type: 'object',
     properties: {
@@ -495,7 +500,7 @@ Useful for:
 
     // First get server details
     const serverResponse = await fetch(`${catalogUrl}/api/v1/servers/${serverId}`);
-    
+
     if (!serverResponse.ok) {
       throw new Error(`Server "${serverId}" not found`);
     }
@@ -516,7 +521,7 @@ Useful for:
     let resultText = `# Health Check: ${server.name}\n\n`;
     resultText += `**Current Status:** ${server.status.toUpperCase()}\n`;
     resultText += `**Server URL:** ${server.url}\n`;
-    
+
     if (server.lastHealthCheck) {
       const lastCheck = new Date(server.lastHealthCheck);
       const minutesAgo = Math.floor((Date.now() - lastCheck.getTime()) / 60000);
@@ -546,7 +551,7 @@ Useful for:
       resultText += '\n## Recent Health Checks\n\n';
       resultText += '| Time | Status | Response Time |\n';
       resultText += '|------|--------|---------------|\n';
-      
+
       healthHistory.slice(0, 5).forEach((check: any) => {
         const time = new Date(check.checkedAt).toLocaleTimeString();
         const statusEmoji = check.status === 'healthy' ? '✅' : '❌';
@@ -563,7 +568,7 @@ Useful for:
 
 Create `apps/mcp-server/src/tools/getTool.ts`:
 
-```typescript
+````typescript
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 export interface CatalogGetToolArgs {
@@ -571,7 +576,9 @@ export interface CatalogGetToolArgs {
   serverId?: string;
 }
 
-export const catalogGetToolTool: Tool & { handler: (args: CatalogGetToolArgs) => Promise<unknown> } = {
+export const catalogGetToolTool: Tool & {
+  handler: (args: CatalogGetToolArgs) => Promise<unknown>;
+} = {
   name: 'catalog_get_tool',
   description: `Get detailed information about a specific tool from the catalog.
 
@@ -580,7 +587,7 @@ description, and which MCP server provides it.
 
 This is useful when you need to understand how to use a specific tool or want to see
 its exact input requirements and expected outputs.`,
-  
+
   inputSchema: {
     type: 'object',
     properties: {
@@ -601,7 +608,7 @@ its exact input requirements and expected outputs.`,
 
     const catalogUrl = process.env.CATALOG_API_URL || 'http://localhost:3000';
     const params = serverId ? `?serverId=${serverId}` : '';
-    
+
     const response = await fetch(`${catalogUrl}/api/v1/tools/${toolId}${params}`);
 
     if (response.status === 404) {
@@ -636,7 +643,7 @@ its exact input requirements and expected outputs.`,
     return resultText;
   },
 };
-```
+````
 
 ### 7. Add MCP Resources (Optional)
 
@@ -668,7 +675,7 @@ export const catalogResources: Resource[] = [
 
 export async function readResource(uri: string): Promise<string> {
   const catalogUrl = process.env.CATALOG_API_URL || 'http://localhost:3000';
-  
+
   let endpoint: string;
   switch (uri) {
     case 'catalog://servers':
@@ -707,7 +714,8 @@ export const catalogPrompts: Prompt[] = [
     arguments: [
       {
         name: 'useCase',
-        description: 'Describe what you want to accomplish (e.g., "query Salesforce data", "manage files")',
+        description:
+          'Describe what you want to accomplish (e.g., "query Salesforce data", "manage files")',
         required: true,
       },
     ],
@@ -750,7 +758,7 @@ export async function getPrompt(promptName: string, args: Record<string, string>
     }
 
     case 'compare_servers': {
-      const serverIds = args.serverIds.split(',').map(id => id.trim());
+      const serverIds = args.serverIds.split(',').map((id) => id.trim());
       let result = '# Server Comparison\n\n';
 
       for (const serverId of serverIds) {
@@ -805,6 +813,7 @@ npx @modelcontextprotocol/inspector
 **User**: "Add tools to expose the catalog via MCP"
 
 **Agent**:
+
 1. Sets up MCP server structure
 2. Creates catalog_search tool
 3. Creates catalog_get_server tool
@@ -815,6 +824,7 @@ npx @modelcontextprotocol/inspector
 8. Tests all tools
 
 **Expected Output**:
+
 ```
 ✅ MCP server structure created
 ✅ catalog_search tool created

@@ -1,46 +1,46 @@
+import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
-import type { LookupAddress } from 'node:dns';
 import { isIP } from 'node:net';
-import { db } from '../db/index.js';
-import { servers, healthChecks } from '../db/schema.js';
-import { eq, desc, sql, isNull, and, gte, or } from 'drizzle-orm';
-import { logger } from '../utils/logger.js';
+import { and, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
+import ipaddr from 'ipaddr.js';
+import { Agent } from 'undici';
 import { env } from '../config.js';
+import { db } from '../db/index.js';
+import { healthChecks, servers } from '../db/schema.js';
+import { logger } from '../utils/logger.js';
 
 function isBlockedIp(ip: string): boolean {
-  if (!isIP(ip)) return true;
-  const v4 = ip.includes('.') ? ip.split('.').map(Number) : null;
-  if (v4 && v4.length === 4 && v4.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
-    const [a, b] = v4;
-    if (a === 10) return true;
-    if (a === 127) return true;
-    if (a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a >= 224) return true;
-    return false;
+  try {
+    let address = ipaddr.parse(ip);
+    if (address instanceof ipaddr.IPv6 && address.isIPv4MappedAddress()) {
+      address = address.toIPv4Address();
+    }
+    return [
+      'unspecified',
+      'broadcast',
+      'multicast',
+      'linkLocal',
+      'loopback',
+      'private',
+      'reserved',
+      'carrierGradeNat',
+      'uniqueLocal',
+    ].includes(address.range());
+  } catch {
+    return true;
   }
-  const lower = ip.toLowerCase();
-  if (lower === '::' || lower === '::1') return true;
-  if (lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd')) return true;
-  if (lower === '::ffff:127.0.0.1' || lower.startsWith('::ffff:10.')) return true;
-  if (lower === '::ffff:0.0.0.0' || lower.startsWith('::ffff:0.')) return true;
-  if (lower === '::ffff:169.254.0.0' || lower.startsWith('::ffff:169.254.')) return true;
-  if (lower.startsWith('::ffff:172.')) {
-    const parts = lower.replace('::ffff:', '').split('.').map(Number);
-    if (parts.length === 4 && parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-  }
-  if (lower.startsWith('::ffff:192.168.')) return true;
-  return false;
 }
 
 export interface SafeUrlResult {
   resolvedIp: string;
   isIpLiteral: boolean;
+  family: 4 | 6;
 }
 
-export async function assertSafeUrl(rawUrl: string, allowLoopback: boolean): Promise<SafeUrlResult> {
+export async function assertSafeUrl(
+  rawUrl: string,
+  allowLoopback: boolean,
+): Promise<SafeUrlResult> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -50,7 +50,10 @@ export async function assertSafeUrl(rawUrl: string, allowLoopback: boolean): Pro
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(`Unsupported protocol: ${parsed.protocol}`);
   }
-  const host = parsed.hostname;
+  if (parsed.username || parsed.password) {
+    throw new Error('URL credentials are not allowed');
+  }
+  const host = parsed.hostname.replace(/^\[|\]$/g, '');
   const candidates: LookupAddress[] = [];
   if (isIP(host)) {
     candidates.push({ address: host, family: host.includes(':') ? 6 : 4 });
@@ -66,16 +69,56 @@ export async function assertSafeUrl(rawUrl: string, allowLoopback: boolean): Pro
   }
   const first = candidates[0];
   if (!first) throw new Error(`Could not resolve ${host}`);
-  return { resolvedIp: first.address, isIpLiteral: isIP(host) > 0 };
+  return {
+    resolvedIp: first.address,
+    isIpLiteral: isIP(host) > 0,
+    family: first.family === 6 ? 6 : 4,
+  };
 }
 
-function buildPinnedUrl(rawUrl: string, resolvedIp: string, isIpLiteral: boolean): { url: string; headers: Record<string, string> } {
-  const parsed = new URL(rawUrl);
-  if (isIpLiteral) {
-    return { url: rawUrl, headers: {} };
+async function fetchSafe(
+  rawUrl: string,
+  allowLoopback: boolean,
+  signal: AbortSignal,
+): Promise<Response> {
+  let currentUrl = rawUrl;
+  for (let redirects = 0; redirects <= 5; redirects++) {
+    const safe = await assertSafeUrl(currentUrl, allowLoopback);
+    const originalHost = new URL(currentUrl).hostname.replace(/^\[|\]$/g, '');
+    const dispatcher = new Agent({
+      connect: {
+        lookup: (hostname, options, callback) => {
+          const normalized = hostname.replace(/^\[|\]$/g, '');
+          if (normalized === originalHost) {
+            callback(null, safe.resolvedIp, safe.family);
+            return;
+          }
+          dnsLookup(hostname, options, callback);
+        },
+      },
+    });
+    try {
+      const response = await fetch(currentUrl, {
+        method: 'GET',
+        signal,
+        redirect: 'manual',
+        headers: { 'User-Agent': 'mcp-catalog-health-checker/2.0' },
+        dispatcher,
+      } as RequestInit & { dispatcher: Agent });
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        await response.body?.cancel();
+        if (!location || redirects === 5) return response;
+        currentUrl = new URL(location, currentUrl).toString();
+        continue;
+      }
+      await response.body?.cancel();
+      return response;
+    } finally {
+      await dispatcher.close();
+    }
   }
-  parsed.hostname = resolvedIp;
-  return { url: parsed.toString(), headers: { Host: parsed.host } };
+  throw new Error('Too many redirects');
 }
 
 export interface HealthCheckResult {
@@ -117,9 +160,8 @@ export class HealthCheckService {
     const url = server.healthEndpoint || server.url;
     const startTime = Date.now();
 
-    let safeIp: SafeUrlResult;
     try {
-      safeIp = await assertSafeUrl(url, this.config.allowLoopback ?? false);
+      await assertSafeUrl(url, this.config.allowLoopback ?? false);
     } catch (error) {
       const result: HealthCheckResult = {
         serverId,
@@ -132,8 +174,6 @@ export class HealthCheckService {
       return result;
     }
 
-    const { url: pinnedUrl, headers: pinnedHeaders } = buildPinnedUrl(url, safeIp.resolvedIp, safeIp.isIpLiteral);
-
     try {
       let lastError: Error | null = null;
       let response: Response | null = null;
@@ -142,24 +182,19 @@ export class HealthCheckService {
       const backoffMs = this.config.backoffMs ?? 1000;
 
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), this.config.timeout);
         try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), this.config.timeout);
-
-          response = await fetch(pinnedUrl, {
-            method: 'GET',
-            signal: controller.signal,
-            headers: { ...pinnedHeaders, 'User-Agent': 'mcp-catalog-health-checker/1.0' },
-          });
-
-          clearTimeout(timeoutId);
+          response = await fetchSafe(url, this.config.allowLoopback ?? false, controller.signal);
           break;
         } catch (error) {
           lastError = error as Error;
           if (attempt < maxRetries) {
-            const backoff = backoffMs * Math.pow(2, attempt - 1);
-            await new Promise(resolve => setTimeout(resolve, backoff));
+            const backoff = backoffMs * 2 ** (attempt - 1);
+            await new Promise((resolve) => setTimeout(resolve, backoff));
           }
+        } finally {
+          clearTimeout(timeoutId);
         }
       }
 
@@ -224,7 +259,7 @@ export class HealthCheckService {
 
     if (recentChecks.length === 0) return;
 
-    const healthyCount = recentChecks.filter(c => c.status === 'healthy').length;
+    const healthyCount = recentChecks.filter((c) => c.status === 'healthy').length;
     let newStatus: 'healthy' | 'unhealthy' | 'unknown' = 'unknown';
 
     if (healthyCount === recentChecks.length) {
@@ -254,9 +289,9 @@ export class HealthCheckService {
           isNull(servers.lastHealthCheck),
           and(
             sql`${servers.lastHealthCheck} < ${fiveMinutesAgo}`,
-            sql`${servers.lastHealthCheck} < ${sql`now() - interval '1 second' * ${servers.healthCheckInterval}`}`
-          )
-        )
+            sql`${servers.lastHealthCheck} < ${sql`now() - interval '1 second' * ${servers.healthCheckInterval}`}`,
+          ),
+        ),
       );
 
     logger.info(`Found ${serversToCheck.length} servers to check`);
@@ -265,7 +300,7 @@ export class HealthCheckService {
     for (let i = 0; i < serversToCheck.length; i += concurrency) {
       const batch = serversToCheck.slice(i, i + concurrency);
       const batchResults = await Promise.allSettled(
-        batch.map(server => this.checkServer(server.id))
+        batch.map((server) => this.checkServer(server.id)),
       );
       results.push(...batchResults);
     }
@@ -290,7 +325,7 @@ export class HealthCheckService {
       .orderBy(desc(healthChecks.checkedAt))
       .limit(limit);
 
-    return records.map(r => ({
+    return records.map((r) => ({
       serverId: r.serverId,
       status: r.status,
       responseTimeMs: r.responseTimeMs,
@@ -310,9 +345,9 @@ export class HealthCheckService {
     const allServers = await db.select().from(servers).limit(10000);
     const summary = {
       total: allServers.length,
-      healthy: allServers.filter(s => s.status === 'healthy').length,
-      unhealthy: allServers.filter(s => s.status === 'unhealthy').length,
-      unknown: allServers.filter(s => s.status === 'unknown').length,
+      healthy: allServers.filter((s) => s.status === 'healthy').length,
+      unhealthy: allServers.filter((s) => s.status === 'unhealthy').length,
+      unknown: allServers.filter((s) => s.status === 'unknown').length,
     };
 
     const recentChecks = await db
@@ -321,9 +356,12 @@ export class HealthCheckService {
       .where(gte(healthChecks.checkedAt, new Date(Date.now() - 24 * 60 * 60 * 1000)))
       .limit(1000);
 
-    const avgResponseTime = recentChecks.length > 0
-      ? Math.round(recentChecks.reduce((sum, c) => sum + c.responseTimeMs, 0) / recentChecks.length)
-      : 0;
+    const avgResponseTime =
+      recentChecks.length > 0
+        ? Math.round(
+            recentChecks.reduce((sum, c) => sum + c.responseTimeMs, 0) / recentChecks.length,
+          )
+        : 0;
 
     return { ...summary, averageResponseTime: avgResponseTime };
   }

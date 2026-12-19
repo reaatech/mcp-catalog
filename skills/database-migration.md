@@ -79,7 +79,12 @@ import { relations } from 'drizzle-orm';
 // Enums
 export const serverStatusEnum = pgEnum('server_status', ['healthy', 'unhealthy', 'unknown']);
 export const userRoleEnum = pgEnum('user_role', ['admin', 'developer', 'viewer']);
-export const healthCheckStatusEnum = pgEnum('health_check_status', ['healthy', 'unhealthy', 'timeout', 'error']);
+export const healthCheckStatusEnum = pgEnum('health_check_status', [
+  'healthy',
+  'unhealthy',
+  'timeout',
+  'error',
+]);
 export const permissionEnum = pgEnum('permission', ['discover', 'view_details', 'execute']);
 
 // Users table
@@ -112,7 +117,9 @@ export const servers = pgTable('servers', {
 // Capabilities table
 export const capabilities = pgTable('capabilities', {
   id: uuid('id').primaryKey().defaultRandom(),
-  serverId: uuid('server_id').notNull().references(() => servers.id, { onDelete: 'cascade' }),
+  serverId: uuid('server_id')
+    .notNull()
+    .references(() => servers.id, { onDelete: 'cascade' }),
   name: varchar('name', { length: 255 }).notNull(),
   description: text('description'),
   category: varchar('category', { length: 100 }).notNull(),
@@ -124,7 +131,9 @@ export const capabilities = pgTable('capabilities', {
 // Tools table
 export const tools = pgTable('tools', {
   id: uuid('id').primaryKey().defaultRandom(),
-  capabilityId: uuid('capability_id').notNull().references(() => capabilities.id, { onDelete: 'cascade' }),
+  capabilityId: uuid('capability_id')
+    .notNull()
+    .references(() => capabilities.id, { onDelete: 'cascade' }),
   name: varchar('name', { length: 255 }).notNull(),
   description: text('description'),
   inputSchema: jsonb('input_schema').notNull(),
@@ -135,7 +144,9 @@ export const tools = pgTable('tools', {
 // Resources table
 export const resources = pgTable('resources', {
   id: uuid('id').primaryKey().defaultRandom(),
-  capabilityId: uuid('capability_id').notNull().references(() => capabilities.id, { onDelete: 'cascade' }),
+  capabilityId: uuid('capability_id')
+    .notNull()
+    .references(() => capabilities.id, { onDelete: 'cascade' }),
   uri: varchar('uri', { length: 2048 }).notNull(),
   name: varchar('name', { length: 255 }).notNull(),
   description: text('description'),
@@ -147,7 +158,9 @@ export const resources = pgTable('resources', {
 // API Keys table
 export const apiKeys = pgTable('api_keys', {
   id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
   keyHash: varchar('key_hash', { length: 255 }).notNull(),
   name: varchar('name', { length: 255 }).notNull(),
   permissions: jsonb('permissions'),
@@ -171,7 +184,9 @@ export const accessPolicies = pgTable('access_policies', {
 // Health Checks table
 export const healthChecks = pgTable('health_checks', {
   id: uuid('id').primaryKey().defaultRandom(),
-  serverId: uuid('server_id').notNull().references(() => servers.id, { onDelete: 'cascade' }),
+  serverId: uuid('server_id')
+    .notNull()
+    .references(() => servers.id, { onDelete: 'cascade' }),
   status: healthCheckStatusEnum('status').notNull(),
   responseTimeMs: integer('response_time_ms').notNull(),
   statusCode: integer('status_code'),
@@ -415,6 +430,7 @@ pnpm exec tsx -e "import { db } from './src/db'; import { users } from './src/db
 **User**: "Create the database schema for the mcp-catalog"
 
 **Agent**:
+
 1. Defines all tables with proper relationships
 2. Creates enums for status fields
 3. Sets up foreign key constraints
@@ -424,6 +440,7 @@ pnpm exec tsx -e "import { db } from './src/db'; import { users } from './src/db
 7. Verifies database setup
 
 **Expected Output**:
+
 ```
 ✅ Schema defined with 9 tables
 ✅ Enums created: server_status, user_role, health_check_status, permission
@@ -465,6 +482,7 @@ TypeScript types generated for all entities.
 ## Common Migration Patterns
 
 ### Adding a Column
+
 ```typescript
 // In schema
 export const servers = pgTable('servers', {
@@ -478,25 +496,32 @@ pnpm db:migrate
 ```
 
 ### Creating an Index
+
 ```typescript
 // In schema
-export const servers = pgTable('servers', {
-  // ... columns
-}, (table) => ({
-  idxName: index('idx_servers_name').on(table.name),
-  idxStatus: index('idx_servers_status').on(table.status),
-}));
+export const servers = pgTable(
+  'servers',
+  {
+    // ... columns
+  },
+  (table) => ({
+    idxName: index('idx_servers_name').on(table.name),
+    idxStatus: index('idx_servers_status').on(table.status),
+  }),
+);
 ```
 
 ### Adding a Foreign Key
+
 ```typescript
 // Ensure relation is defined in schema
-serverId: uuid('server_id').references(() => servers.id, { onDelete: 'cascade' })
+serverId: uuid('server_id').references(() => servers.id, { onDelete: 'cascade' });
 ```
 
 ## Troubleshooting
 
 ### Migration Fails
+
 ```bash
 # Check migration file syntax
 cat apps/api/src/db/migrations/*.sql
@@ -509,6 +534,7 @@ docker logs postgres
 ```
 
 ### Type Errors
+
 ```bash
 # Regenerate types
 pnpm db:generate
@@ -518,6 +544,7 @@ rm -rf node_modules/.cache
 ```
 
 ### Connection Issues
+
 ```bash
 # Test connection
 psql $DATABASE_URL -c "SELECT 1"

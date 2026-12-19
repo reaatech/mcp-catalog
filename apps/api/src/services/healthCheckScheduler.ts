@@ -1,8 +1,8 @@
-import { healthCheckService } from './healthCheck.js';
+import { sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { healthChecks } from '../db/schema.js';
-import { sql } from 'drizzle-orm';
 import { logger } from '../utils/logger.js';
+import { healthCheckService } from './healthCheck.js';
 
 const RETENTION_DAYS = 30;
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -47,10 +47,10 @@ export class HealthCheckScheduler {
   private async runCleanup(): Promise<void> {
     try {
       const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
-      await db
-        .delete(healthChecks)
-        .where(sql`${healthChecks.checkedAt} < ${cutoff}`);
-      logger.info(`Health check retention cleanup: removed records older than ${RETENTION_DAYS} days`);
+      await db.delete(healthChecks).where(sql`${healthChecks.checkedAt} < ${cutoff}`);
+      logger.info(
+        `Health check retention cleanup: removed records older than ${RETENTION_DAYS} days`,
+      );
     } catch (err) {
       logger.error({ err }, 'Health check retention cleanup failed');
     }
@@ -69,17 +69,19 @@ export class HealthCheckScheduler {
       logger.info('Starting health check run');
       const results = await healthCheckService.checkDueServers();
       const duration = Date.now() - startTime;
-      const healthyCount = results.filter(r => r.status === 'healthy').length;
-      const unhealthyCount = results.filter(r => r.status !== 'healthy').length;
+      const healthyCount = results.filter((r) => r.status === 'healthy').length;
+      const unhealthyCount = results.filter((r) => r.status !== 'healthy').length;
 
       logger.info(
-        `Health check run completed in ${duration}ms: ${results.length} checked, ${healthyCount} healthy, ${unhealthyCount} unhealthy`
+        `Health check run completed in ${duration}ms: ${results.length} checked, ${healthyCount} healthy, ${unhealthyCount} unhealthy`,
       );
 
       results
-        .filter(r => r.status !== 'healthy')
-        .forEach(r => {
-          logger.warn(`Server ${r.serverId} is ${r.status}: ${r.errorMessage || `HTTP ${r.statusCode}`}`);
+        .filter((r) => r.status !== 'healthy')
+        .forEach((r) => {
+          logger.warn(
+            `Server ${r.serverId} is ${r.status}: ${r.errorMessage || `HTTP ${r.statusCode}`}`,
+          );
         });
     } catch (error) {
       logger.error({ err: error }, 'Health check run failed');

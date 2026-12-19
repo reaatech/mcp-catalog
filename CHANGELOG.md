@@ -3,6 +3,7 @@
 ## [1.0.0] — 2026-04-26
 
 ### Added
+
 - Fastify API server with Zod validation, JWT + API key authentication, and Swagger documentation
 - PostgreSQL database with Drizzle ORM and migration support
 - React web UI with Tailwind CSS, React Router, and Vite build system
@@ -19,6 +20,7 @@
 - Comprehensive documentation: README, DEV_PLAN, CONTRIBUTING, AGENTS guide
 
 ### Security
+
 - Helmet security headers with CSP in production
 - CORS with explicit origin configuration
 - Global rate limiting

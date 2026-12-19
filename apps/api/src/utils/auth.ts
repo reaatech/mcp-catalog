@@ -1,10 +1,10 @@
-import jwt, { type Secret, type SignOptions } from 'jsonwebtoken';
+import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
+import { and, eq, isNull } from 'drizzle-orm';
+import jwt, { type Secret, type SignOptions } from 'jsonwebtoken';
+import { env } from '../config.js';
 import { db } from '../db/index.js';
 import { refreshTokenFamilies, type User } from '../db/schema.js';
-import { eq, and, isNull } from 'drizzle-orm';
-import { env } from '../config.js';
 
 export type TokenType = 'access' | 'refresh';
 
@@ -14,6 +14,7 @@ export interface TokenPayload {
   role: string;
   typ: TokenType;
   family?: string;
+  jti?: string;
 }
 
 function signToken(user: User, typ: TokenType): string {
@@ -24,7 +25,9 @@ function signToken(user: User, typ: TokenType): string {
     typ,
   };
   const expiresIn = typ === 'access' ? env.JWT_EXPIRES_IN : env.JWT_REFRESH_EXPIRES_IN;
-  return jwt.sign(payload, env.JWT_SECRET as Secret, { expiresIn: expiresIn as SignOptions['expiresIn'] });
+  return jwt.sign(payload, env.JWT_SECRET as Secret, {
+    expiresIn: expiresIn as SignOptions['expiresIn'],
+  });
 }
 
 export function generateToken(user: User): string {
@@ -39,49 +42,69 @@ export function generateFamilyId(): string {
   return randomBytes(32).toString('hex');
 }
 
-export async function createRefreshTokenFamily(userId: string): Promise<{ familyId: string; token: string }> {
+export async function createRefreshTokenFamily(
+  userId: string,
+): Promise<{ familyId: string; token: string }> {
   const familyId = generateFamilyId();
+  const tokenId = randomUUID();
   const token = jwt.sign(
     { userId, family: familyId, typ: 'refresh' as const },
     env.JWT_SECRET as Secret,
-    { expiresIn: env.JWT_REFRESH_EXPIRES_IN as SignOptions['expiresIn'] }
+    { expiresIn: env.JWT_REFRESH_EXPIRES_IN as SignOptions['expiresIn'], jwtid: tokenId },
   );
   await db.insert(refreshTokenFamilies).values({
     userId,
     family: familyId,
+    tokenId,
   });
   return { familyId, token };
 }
 
 export async function rotateRefreshToken(
   userId: string,
-  familyId: string
+  familyId: string,
+  tokenId: string,
 ): Promise<{ token: string } | null> {
-  const [existing] = await db
-    .select()
-    .from(refreshTokenFamilies)
-    .where(and(eq(refreshTokenFamilies.family, familyId), isNull(refreshTokenFamilies.revoked)))
-    .limit(1);
+  return db.transaction(async (tx) => {
+    const now = new Date();
+    const [existing] = await tx
+      .update(refreshTokenFamilies)
+      .set({ revoked: now })
+      .where(
+        and(
+          eq(refreshTokenFamilies.tokenId, tokenId),
+          eq(refreshTokenFamilies.family, familyId),
+          eq(refreshTokenFamilies.userId, userId),
+          isNull(refreshTokenFamilies.revoked),
+        ),
+      )
+      .returning();
 
-  if (!existing) return null;
+    if (!existing) {
+      await tx
+        .update(refreshTokenFamilies)
+        .set({ revoked: now })
+        .where(
+          and(eq(refreshTokenFamilies.family, familyId), isNull(refreshTokenFamilies.revoked)),
+        );
+      return null;
+    }
 
-  await db
-    .update(refreshTokenFamilies)
-    .set({ revoked: new Date() })
-    .where(eq(refreshTokenFamilies.family, familyId));
+    const nextTokenId = randomUUID();
+    await tx.insert(refreshTokenFamilies).values({
+      userId,
+      family: familyId,
+      tokenId: nextTokenId,
+    });
 
-  await db.insert(refreshTokenFamilies).values({
-    userId,
-    family: familyId,
+    const token = jwt.sign(
+      { userId, family: familyId, typ: 'refresh' as const },
+      env.JWT_SECRET as Secret,
+      { expiresIn: env.JWT_REFRESH_EXPIRES_IN as SignOptions['expiresIn'], jwtid: nextTokenId },
+    );
+
+    return { token };
   });
-
-  const token = jwt.sign(
-    { userId, family: familyId, typ: 'refresh' as const },
-    env.JWT_SECRET as Secret,
-    { expiresIn: env.JWT_REFRESH_EXPIRES_IN as SignOptions['expiresIn'] }
-  );
-
-  return { token };
 }
 
 export async function revokeRefreshTokenFamily(familyId: string): Promise<void> {
@@ -92,7 +115,7 @@ export async function revokeRefreshTokenFamily(familyId: string): Promise<void> 
 }
 
 export function verifyToken(token: string, expectedType: TokenType = 'access'): TokenPayload {
-  const payload = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
+  const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
   if (payload.typ !== expectedType) {
     throw new Error(`Invalid token type: expected ${expectedType}, got ${payload.typ}`);
   }

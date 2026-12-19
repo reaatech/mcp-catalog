@@ -1,8 +1,8 @@
-import { db } from './index.js';
-import { users, servers, capabilities } from './schema.js';
+import { and, eq } from 'drizzle-orm';
 import { hashPassword } from '../utils/auth.js';
 import { logger } from '../utils/logger.js';
-import { eq, and } from 'drizzle-orm';
+import { db } from './index.js';
+import { capabilities, servers, users } from './schema.js';
 
 export async function seed() {
   // Safety guard: never run in production
@@ -29,13 +29,19 @@ export async function seed() {
       })
       .returning();
     logger.info(`Created admin user: ${admin.email}`);
-    process.stderr.write(`\nSeed admin password: ${seedPassword}\nSave this password - it will not be displayed again.\n\n`);
+    process.stderr.write(
+      `\nSeed admin password: ${seedPassword}\nSave this password - it will not be displayed again.\n\n`,
+    );
   } else {
     logger.info(`Admin user already exists: ${admin.email}`);
   }
 
   const sampleName = 'Sample MCP Server';
-  const [existingServer] = await db.select().from(servers).where(eq(servers.name, sampleName)).limit(1);
+  const [existingServer] = await db
+    .select()
+    .from(servers)
+    .where(eq(servers.name, sampleName))
+    .limit(1);
 
   let sampleServer = existingServer;
   if (!sampleServer) {
@@ -90,7 +96,9 @@ export async function seed() {
     await db.insert(capabilities).values({ ...cap, serverId: sampleServer.id });
     added++;
   }
-  logger.info(`Added ${added} new sample capabilities (${sampleCapabilities.length - added} already present)`);
+  logger.info(
+    `Added ${added} new sample capabilities (${sampleCapabilities.length - added} already present)`,
+  );
   logger.info('Seeding completed!');
 }
 

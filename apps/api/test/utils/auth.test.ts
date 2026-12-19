@@ -1,12 +1,13 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { User } from '../../src/db/schema.js';
 import {
-  generateToken,
-  generateRefreshToken,
-  verifyToken,
-  hashPassword,
   comparePassword,
   generateApiKey,
+  generateRefreshToken,
+  generateToken,
+  hashPassword,
   verifyApiKey,
+  verifyToken,
 } from '../../src/utils/auth.js';
 
 // Mock the env module
@@ -20,11 +21,11 @@ vi.mock('../../src/config.js', () => ({
 }));
 
 describe('Auth Utils', () => {
-  const mockUser = {
+  const mockUser: User = {
     id: '550e8400-e29b-41d4-a716-446655440000',
     email: 'test@example.com',
     name: 'Test User',
-    role: 'developer',
+    role: 'developer' as const,
     passwordHash: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -70,7 +71,7 @@ describe('Auth Utils', () => {
 
     it('should throw on tampered token', () => {
       const token = generateToken(mockUser);
-      const tampered = token.slice(0, -5) + 'xxxxx';
+      const tampered = `${token.slice(0, -5)}xxxxx`;
       expect(() => verifyToken(tampered)).toThrow();
     });
 

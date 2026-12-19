@@ -1,11 +1,15 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
-import type { Server, PaginatedResponse, HealthSummary } from '../types/server.js';
+import type { HealthSummary, PaginatedResponse, Server } from '../types/server.js';
 
-export function useServers(options: { status?: string; search?: string; limit?: number; offset?: number } = {}) {
+export function useServers(
+  options: { status?: string; search?: string; limit?: number; offset?: number } = {},
+) {
   const { status, search, limit = 20, offset = 0 } = options;
   const [servers, setServers] = useState<Server[]>([]);
-  const [pagination, setPagination] = useState<PaginatedResponse<Server>['pagination'] | null>(null);
+  const [pagination, setPagination] = useState<PaginatedResponse<Server>['pagination'] | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,9 +28,12 @@ export function useServers(options: { status?: string; search?: string; limit?: 
   }, [status, search, limit, offset]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchServers();
-    }, search ? 300 : 0);
+    const timer = setTimeout(
+      () => {
+        fetchServers();
+      },
+      search ? 300 : 0,
+    );
     return () => clearTimeout(timer);
   }, [fetchServers, search]);
 
@@ -41,11 +48,20 @@ export function useServer(id: string) {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    api.getServer(id)
-      .then(data => { if (!cancelled) setServer(data); })
-      .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to fetch server'); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    api
+      .getServer(id)
+      .then((data) => {
+        if (!cancelled) setServer(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to fetch server');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   return { server, loading, error };
@@ -58,11 +74,21 @@ export function useHealthSummary() {
 
   useEffect(() => {
     let cancelled = false;
-    api.getHealthSummary()
-      .then(data => { if (!cancelled) setSummary(data); })
-      .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to fetch health summary'); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    api
+      .getHealthSummary()
+      .then((data) => {
+        if (!cancelled) setSummary(data);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : 'Failed to fetch health summary');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return { summary, loading, error };

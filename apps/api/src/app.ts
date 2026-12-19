@@ -1,55 +1,64 @@
-import Fastify, { type FastifyRequest, type FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 
-delete (helmet as unknown as Record<symbol, { fastify?: string }>)[Symbol.for('plugin-meta')]?.fastify;
+delete (helmet as unknown as Record<symbol, { fastify?: string }>)[Symbol.for('plugin-meta')]
+  ?.fastify;
+
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import { zValidatorCompiler, zSerializerCompiler, ZodV3TypeProvider } from './lib/type-provider.js';
+import { and, eq, gte, isNull, or } from 'drizzle-orm';
 import { env } from './config.js';
 import { db } from './db/index.js';
-import { users, apiKeys } from './db/schema.js';
-import { eq, gte, isNull, or, and } from 'drizzle-orm';
-import { verifyToken, verifyApiKey, apiKeyPrefix } from './utils/auth.js';
+import { apiKeys, users } from './db/schema.js';
+import {
+  type ZodV3TypeProvider,
+  zSerializerCompiler,
+  zValidatorCompiler,
+} from './lib/type-provider.js';
 import { auditPlugin } from './middleware/audit.js';
-import { healthRoutes } from './routes/health.js';
-import { authRoutes } from './routes/auth.js';
-import { serverRoutes } from './routes/servers.js';
-import { capabilityRoutes } from './routes/capabilities.js';
-import { searchRoutes } from './routes/search.js';
 import { adminRoutes } from './routes/admin.js';
+import { authRoutes } from './routes/auth.js';
+import { capabilityRoutes } from './routes/capabilities.js';
+import { healthRoutes } from './routes/health.js';
+import { searchRoutes } from './routes/search.js';
+import { serverRoutes } from './routes/servers.js';
+import { apiKeyPrefix, verifyApiKey, verifyToken } from './utils/auth.js';
 
-  declare module 'fastify' {
-    interface FastifyRequest {
-      user?: {
-        id: string;
-        email: string;
-        name: string;
-        role: string;
-      };
-    }
-
-    interface FastifyInstance {
-      authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
-      requireAdmin: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
-    }
+declare module 'fastify' {
+  interface FastifyRequest {
+    user?: {
+      id: string;
+      email: string;
+      name: string;
+      role: string;
+    };
   }
+
+  interface FastifyInstance {
+    authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    requireAdmin: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  }
+}
 
 export async function buildApp() {
   const app = Fastify({
     logger: {
       level: env.LOG_LEVEL,
-      ...(env.LOG_FORMAT === 'pretty' && env.NODE_ENV !== 'production' ? {
-        transport: { target: 'pino-pretty', options: { colorize: true } },
-      } : {}),
+      ...(env.LOG_FORMAT === 'pretty' && env.NODE_ENV !== 'production'
+        ? {
+            transport: { target: 'pino-pretty', options: { colorize: true } },
+          }
+        : {}),
     },
-    trustProxy: env.TRUST_PROXY === 'true'
-      ? true
-      : env.TRUST_PROXY === 'false'
-        ? false
-        : env.TRUST_PROXY.split(',').map((ip: string) => ip.trim()),
+    trustProxy:
+      env.TRUST_PROXY === 'true'
+        ? true
+        : env.TRUST_PROXY === 'false'
+          ? false
+          : env.TRUST_PROXY.split(',').map((ip: string) => ip.trim()),
   }).withTypeProvider<ZodV3TypeProvider>();
 
   // Add Zod type provider
@@ -74,16 +83,17 @@ export async function buildApp() {
   });
 
   await app.register(helmet, {
-    contentSecurityPolicy: env.NODE_ENV === 'production'
-      ? true
-      : {
-          directives: {
-            defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
-            styleSrc: ["'self'", "'unsafe-inline'"],
-            imgSrc: ["'self'", 'data:'],
+    contentSecurityPolicy:
+      env.NODE_ENV === 'production'
+        ? true
+        : {
+            directives: {
+              defaultSrc: ["'self'"],
+              scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+              styleSrc: ["'self'", "'unsafe-inline'"],
+              imgSrc: ["'self'", 'data:'],
+            },
           },
-        },
   });
 
   await app.register(rateLimit, {
@@ -101,9 +111,7 @@ export async function buildApp() {
         description: 'Registry server for MCP server discovery',
         version: '1.0.0',
       },
-      servers: [
-        { url: 'http://localhost:3000', description: 'Development server' },
-      ],
+      servers: [{ url: 'http://localhost:3000', description: 'Development server' }],
       tags: [
         { name: 'health', description: 'Health check endpoints' },
         { name: 'auth', description: 'Authentication endpoints' },
@@ -135,21 +143,23 @@ export async function buildApp() {
       docExpansion: 'list',
       deepLinking: false,
     },
-    ...(env.NODE_ENV === 'production' ? {
-      uiHooks: {
-        onRequest: async (request, reply) => {
-          const authHeader = request.headers.authorization;
-          if (!authHeader?.startsWith('Bearer ')) {
-            return reply.code(401).send({ error: 'Authentication required for API docs' });
-          }
-          try {
-            verifyToken(authHeader.slice(7));
-          } catch {
-            return reply.code(401).send({ error: 'Invalid authentication' });
-          }
-        },
-      },
-    } : {}),
+    ...(env.NODE_ENV === 'production'
+      ? {
+          uiHooks: {
+            onRequest: async (request, reply) => {
+              const authHeader = request.headers.authorization;
+              if (!authHeader?.startsWith('Bearer ')) {
+                return reply.code(401).send({ error: 'Authentication required for API docs' });
+              }
+              try {
+                verifyToken(authHeader.slice(7));
+              } catch {
+                return reply.code(401).send({ error: 'Invalid authentication' });
+              }
+            },
+          },
+        }
+      : {}),
   });
 
   // Auth decorators (must be before routes)
@@ -186,20 +196,14 @@ export async function buildApp() {
         .where(
           and(
             eq(apiKeys.keyPrefix, prefix),
-            or(
-              gte(apiKeys.expiresAt, now),
-              isNull(apiKeys.expiresAt)
-            )
-          )
+            or(gte(apiKeys.expiresAt, now), isNull(apiKeys.expiresAt)),
+          ),
         )
         .limit(10);
 
       for (const record of candidateKeys) {
         if (await verifyApiKey(apiKeyHeader, record.keyHash)) {
-          await db
-            .update(apiKeys)
-            .set({ lastUsedAt: new Date() })
-            .where(eq(apiKeys.id, record.id));
+          await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, record.id));
 
           const [user] = await db.select().from(users).where(eq(users.id, record.userId)).limit(1);
           if (user) {
@@ -228,8 +232,6 @@ export async function buildApp() {
       return reply.code(403).send({ error: 'Admin access required' });
     }
   });
-
-
 
   // Audit plugin
   await app.register(auditPlugin);

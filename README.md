@@ -13,7 +13,7 @@ A registry server for MCP (Model Context Protocol) server discovery within an or
 
 ## Tech Stack
 
-- **Runtime**: Node.js 20+
+- **Runtime**: Node.js 22.18+
 - **Package Manager**: pnpm 9+
 - **Language**: TypeScript 5.x
 - **API Framework**: Fastify 4.x with Zod validation
@@ -41,7 +41,7 @@ mcp-catalog/
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22.18+
 - pnpm 9+
 - PostgreSQL 15+ (or use Docker)
 
@@ -76,7 +76,7 @@ pnpm dev              # Start all services in development mode
 pnpm build            # Build all services
 pnpm test             # Run all tests
 pnpm lint             # Run linters
-pnpm format           # Format code with Prettier
+pnpm format           # Format code with Biome
 
 # API
 pnpm -F api dev       # Start API in development mode

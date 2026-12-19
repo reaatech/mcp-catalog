@@ -1,8 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify from 'fastify';
-import { ZodV3TypeProvider, zValidatorCompiler, zSerializerCompiler } from '../../src/lib/type-provider.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type ZodV3TypeProvider,
+  zSerializerCompiler,
+  zValidatorCompiler,
+} from '../../src/lib/type-provider.js';
 import { searchRoutes } from '../../src/routes/search.js';
-import { servers, capabilities } from '../../src/db/schema.js';
 
 const mockDbResults: Record<string, any[]> = {};
 
@@ -27,7 +30,7 @@ vi.mock('../../src/db/index.js', () => ({
     }),
     insert: vi.fn(() => ({
       values: vi.fn(() => ({
-        returning: vi.fn().mockResolvedValue(mockDbResults['insert'] || []),
+        returning: vi.fn().mockResolvedValue(mockDbResults.insert || []),
       })),
     })),
   },
@@ -38,7 +41,9 @@ describe('Search Routes', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    Object.keys(mockDbResults).forEach(k => delete mockDbResults[k]);
+    for (const key of Object.keys(mockDbResults)) {
+      delete mockDbResults[key];
+    }
 
     app = Fastify({ logger: false }).withTypeProvider<ZodV3TypeProvider>();
     app.setValidatorCompiler(zValidatorCompiler);
@@ -47,7 +52,7 @@ describe('Search Routes', () => {
   });
 
   it('should search servers and capabilities', async () => {
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Salesforce MCP',
@@ -57,8 +62,8 @@ describe('Search Routes', () => {
         registeredAt: new Date('2024-01-15T00:00:00Z'),
       },
     ];
-    mockDbResults['servers_count'] = [{ count: 1 }];
-    mockDbResults['capabilities'] = [
+    mockDbResults.servers_count = [{ count: 1 }];
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -83,9 +88,9 @@ describe('Search Routes', () => {
   });
 
   it('should search with category filter', async () => {
-    mockDbResults['servers'] = [];
-    mockDbResults['servers_count'] = [{ count: 0 }];
-    mockDbResults['capabilities'] = [
+    mockDbResults.servers = [];
+    mockDbResults.servers_count = [{ count: 0 }];
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -108,9 +113,9 @@ describe('Search Routes', () => {
   });
 
   it('should search with tags filter', async () => {
-    mockDbResults['servers'] = [];
-    mockDbResults['servers_count'] = [{ count: 0 }];
-    mockDbResults['capabilities'] = [
+    mockDbResults.servers = [];
+    mockDbResults.servers_count = [{ count: 0 }];
+    mockDbResults.capabilities = [
       {
         id: '550e8400-e29b-41d4-a716-446655440001',
         serverId: '550e8400-e29b-41d4-a716-446655440000',
@@ -133,9 +138,9 @@ describe('Search Routes', () => {
   });
 
   it('should return empty results when nothing matches', async () => {
-    mockDbResults['servers'] = [];
-    mockDbResults['servers_count'] = [{ count: 0 }];
-    mockDbResults['capabilities'] = [];
+    mockDbResults.servers = [];
+    mockDbResults.servers_count = [{ count: 0 }];
+    mockDbResults.capabilities = [];
 
     const response = await app.inject({
       method: 'GET',
@@ -149,7 +154,7 @@ describe('Search Routes', () => {
   });
 
   it('should filter by status', async () => {
-    mockDbResults['servers'] = [
+    mockDbResults.servers = [
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Healthy Server',
@@ -159,8 +164,8 @@ describe('Search Routes', () => {
         registeredAt: new Date('2024-01-15T00:00:00Z'),
       },
     ];
-    mockDbResults['servers_count'] = [{ count: 1 }];
-    mockDbResults['capabilities'] = [];
+    mockDbResults.servers_count = [{ count: 1 }];
+    mockDbResults.capabilities = [];
 
     const response = await app.inject({
       method: 'GET',
@@ -182,9 +187,9 @@ describe('Search Routes', () => {
   });
 
   it('should limit results based on query parameter', async () => {
-    mockDbResults['servers'] = [];
-    mockDbResults['servers_count'] = [{ count: 0 }];
-    mockDbResults['capabilities'] = [];
+    mockDbResults.servers = [];
+    mockDbResults.servers_count = [{ count: 0 }];
+    mockDbResults.capabilities = [];
 
     const response = await app.inject({
       method: 'GET',

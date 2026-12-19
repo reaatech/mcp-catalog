@@ -1,4 +1,13 @@
-import type { Server, Capability, HealthSummary, HealthCheckRecord, User, AuditLog, AccessPolicy, PaginatedResponse } from '../types/server.js';
+import type {
+  AccessPolicy,
+  AuditLog,
+  Capability,
+  HealthCheckRecord,
+  HealthSummary,
+  PaginatedResponse,
+  Server,
+  User,
+} from '../types/server.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 const HEALTH_BASE = import.meta.env.VITE_HEALTH_URL || '/health';
@@ -46,7 +55,11 @@ function getAuthHeaders(): Record<string, string> {
 }
 
 async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const hasBody = options.body !== undefined || options.method === 'POST' || options.method === 'PUT' || options.method === 'PATCH';
+  const hasBody =
+    options.body !== undefined ||
+    options.method === 'POST' ||
+    options.method === 'PUT' ||
+    options.method === 'PATCH';
   const response = await fetch(url, {
     ...options,
     credentials: 'include',
@@ -86,10 +99,10 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 export const api = {
   // Auth
   login: async (email: string, password: string) => {
-    const res = await fetchJson<{ token: string; user: AuthUser }>(
-      `${API_BASE}/auth/login`,
-      { method: 'POST', body: JSON.stringify({ email, password }) }
-    );
+    const res = await fetchJson<{ token: string; user: AuthUser }>(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
     authStore.setSession(res.token, res.user);
     return res;
   },
@@ -109,10 +122,7 @@ export const api = {
   getServer: (id: string) => fetchJson<Server>(`${API_BASE}/servers/${id}`),
 
   refreshToken: async () => {
-    const res = await fetchJson<{ token: string }>(
-      `${API_BASE}/auth/refresh`,
-      { method: 'POST' }
-    );
+    const res = await fetchJson<{ token: string }>(`${API_BASE}/auth/refresh`, { method: 'POST' });
     const user = authStore.getUser();
     if (user) {
       authStore.setSession(res.token, user);
@@ -126,24 +136,38 @@ export const api = {
   updateServer: (id: string, data: Record<string, unknown>) =>
     fetchJson<Server>(`${API_BASE}/servers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
-  deleteServer: (id: string) =>
-    fetchJson<void>(`${API_BASE}/servers/${id}`, { method: 'DELETE' }),
+  deleteServer: (id: string) => fetchJson<void>(`${API_BASE}/servers/${id}`, { method: 'DELETE' }),
 
   // Capabilities
-  listCapabilities: (params?: { serverId?: string; category?: string; limit?: number; offset?: number }) =>
+  listCapabilities: (params?: {
+    serverId?: string;
+    category?: string;
+    limit?: number;
+    offset?: number;
+  }) =>
     fetchJson<PaginatedResponse<Capability>>(`${API_BASE}/capabilities${buildQuery(params ?? {})}`),
 
   getCapability: (id: string) => fetchJson<Capability>(`${API_BASE}/capabilities/${id}`),
 
   // Search
-  search: (params: { q: string; category?: string; tags?: string; status?: string; limit?: number; offset?: number }) =>
-    fetchJson<{ servers: Server[]; capabilities: Capability[]; pagination: PaginatedResponse<unknown>['pagination'] }>(
-      `${API_BASE}/search${buildQuery(params)}`
-    ),
+  search: (params: {
+    q: string;
+    category?: string;
+    tags?: string;
+    status?: string;
+    limit?: number;
+    offset?: number;
+  }) =>
+    fetchJson<{
+      servers: Server[];
+      capabilities: Capability[];
+      pagination: PaginatedResponse<unknown>['pagination'];
+    }>(`${API_BASE}/search${buildQuery(params)}`),
 
   // Health
   getHealthSummary: () => fetchJson<HealthSummary>(`${HEALTH_BASE}/summary`),
-  getHealthHistory: (serverId: string) => fetchJson<HealthCheckRecord[]>(`${HEALTH_BASE}/history/${serverId}`),
+  getHealthHistory: (serverId: string) =>
+    fetchJson<HealthCheckRecord[]>(`${HEALTH_BASE}/history/${serverId}`),
 
   // Admin
   listUsers: () => fetchJson<PaginatedResponse<User>>(`${API_BASE}/admin/users`),
@@ -152,5 +176,6 @@ export const api = {
   deleteUser: (id: string) =>
     fetchJson<void>(`${API_BASE}/admin/users/${id}`, { method: 'DELETE' }),
   listAuditLogs: () => fetchJson<PaginatedResponse<AuditLog>>(`${API_BASE}/admin/audit-logs`),
-  listAccessPolicies: () => fetchJson<PaginatedResponse<AccessPolicy>>(`${API_BASE}/admin/access-policies`),
+  listAccessPolicies: () =>
+    fetchJson<PaginatedResponse<AccessPolicy>>(`${API_BASE}/admin/access-policies`),
 };

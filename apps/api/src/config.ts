@@ -1,14 +1,15 @@
-import { cleanEnv, port, str, num, url } from 'envalid';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import { fileURLToPath } from 'url';
-import { dirname, resolve } from 'path';
+import { cleanEnv, num, port, str, url } from 'envalid';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(__dirname, '..');
 
-const envFile = process.env.NODE_ENV === 'test'
-  ? resolve(projectRoot, '.env.test')
-  : resolve(projectRoot, '.env');
+const envFile =
+  process.env.NODE_ENV === 'test'
+    ? resolve(projectRoot, '.env.test')
+    : resolve(projectRoot, '.env');
 
 dotenv.config({ path: envFile });
 
@@ -34,7 +35,10 @@ export const env = cleanEnv(process.env, {
   LOGIN_RATE_LIMIT_WINDOW: str({ default: '15m' }),
   LOGIN_RATE_LIMIT_MAX: num({ default: 5 }),
   PASSWORD_MIN_LENGTH: num({ default: 10 }),
-  LOG_LEVEL: str({ choices: ['trace', 'debug', 'info', 'warn', 'error', 'fatal'], default: 'info' }),
+  LOG_LEVEL: str({
+    choices: ['trace', 'debug', 'info', 'warn', 'error', 'fatal'],
+    default: 'info',
+  }),
   LOG_FORMAT: str({ choices: ['json', 'pretty'], default: 'pretty' }),
   SEARCH_PAGE_SIZE: num({ default: 20 }),
   SEARCH_MAX_RESULTS: num({ default: 1000 }),
@@ -45,6 +49,6 @@ export const env = cleanEnv(process.env, {
 if (env.JWT_SECRET.length < 32) {
   throw new Error(
     'JWT_SECRET must be at least 32 characters long for security. ' +
-    'Generate a strong secret with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"'
+      "Generate a strong secret with: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
   );
 }

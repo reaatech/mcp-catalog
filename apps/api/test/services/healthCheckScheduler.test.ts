@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { HealthCheckScheduler } from '../../src/services/healthCheckScheduler.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { healthCheckService } from '../../src/services/healthCheck.js';
+import { HealthCheckScheduler } from '../../src/services/healthCheckScheduler.js';
 
 vi.mock('../../src/services/healthCheck.js', () => ({
   healthCheckService: {
@@ -35,8 +35,8 @@ describe('HealthCheckScheduler', () => {
   });
 
   it('should run checks on interval', async () => {
-    const callbacks: Function[] = [];
-    vi.stubGlobal('setInterval', (cb: Function) => {
+    const callbacks: Array<() => void> = [];
+    vi.stubGlobal('setInterval', (cb: () => void) => {
       callbacks.push(cb);
       return 1 as unknown as NodeJS.Timeout;
     });
@@ -44,14 +44,14 @@ describe('HealthCheckScheduler', () => {
     scheduler.start();
     expect(healthCheckService.checkDueServers).toHaveBeenCalledTimes(1);
 
-    await new Promise(resolve => setTimeout(resolve, 0)); // let initial runChecks complete
+    await new Promise((resolve) => setTimeout(resolve, 0)); // let initial runChecks complete
     callbacks[0]();
     expect(healthCheckService.checkDueServers).toHaveBeenCalledTimes(2);
   });
 
   it('should skip overlapping runs', () => {
-    const callbacks: Function[] = [];
-    vi.stubGlobal('setInterval', (cb: Function) => {
+    const callbacks: Array<() => void> = [];
+    vi.stubGlobal('setInterval', (cb: () => void) => {
       callbacks.push(cb);
       return 1 as unknown as NodeJS.Timeout;
     });

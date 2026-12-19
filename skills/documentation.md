@@ -68,96 +68,100 @@ await fastify.register(swaggerUI, {
 Add comprehensive schema documentation:
 
 ```typescript
-fastify.post('/api/v1/servers', {
-  schema: {
-    description: 'Register a new MCP server in the catalog',
-    tags: ['servers'],
-    body: {
-      type: 'object',
-      required: ['name', 'url'],
-      properties: {
-        name: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 255,
-          description: 'Unique name for the MCP server',
-          example: 'Salesforce Data Connector',
-        },
-        url: {
-          type: 'string',
-          format: 'uri',
-          description: 'Base URL of the MCP server',
-          example: 'https://mcp-salesforce.example.com',
-        },
-        description: {
-          type: 'string',
-          maxLength: 1000,
-          description: 'Detailed description of the server capabilities',
-          example: 'Provides access to Salesforce data and operations',
-        },
-        healthEndpoint: {
-          type: 'string',
-          format: 'uri',
-          description: 'Optional health check endpoint URL',
-          example: 'https://mcp-salesforce.example.com/health',
-        },
-        metadata: {
-          type: 'object',
-          description: 'Additional metadata about the server',
-          properties: {
-            version: { type: 'string', description: 'Server version' },
-            owner: { type: 'string', description: 'Team or individual responsible' },
+fastify.post(
+  '/api/v1/servers',
+  {
+    schema: {
+      description: 'Register a new MCP server in the catalog',
+      tags: ['servers'],
+      body: {
+        type: 'object',
+        required: ['name', 'url'],
+        properties: {
+          name: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 255,
+            description: 'Unique name for the MCP server',
+            example: 'Salesforce Data Connector',
+          },
+          url: {
+            type: 'string',
+            format: 'uri',
+            description: 'Base URL of the MCP server',
+            example: 'https://mcp-salesforce.example.com',
+          },
+          description: {
+            type: 'string',
+            maxLength: 1000,
+            description: 'Detailed description of the server capabilities',
+            example: 'Provides access to Salesforce data and operations',
+          },
+          healthEndpoint: {
+            type: 'string',
+            format: 'uri',
+            description: 'Optional health check endpoint URL',
+            example: 'https://mcp-salesforce.example.com/health',
+          },
+          metadata: {
+            type: 'object',
+            description: 'Additional metadata about the server',
+            properties: {
+              version: { type: 'string', description: 'Server version' },
+              owner: { type: 'string', description: 'Team or individual responsible' },
+            },
           },
         },
       },
+      response: {
+        201: {
+          description: 'Server successfully registered',
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            name: { type: 'string' },
+            url: { type: 'string' },
+            status: { type: 'string', enum: ['healthy', 'unhealthy', 'unknown'] },
+            registeredAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        400: {
+          description: 'Invalid input data',
+          type: 'object',
+          properties: {
+            error: { type: 'string' },
+            details: { type: 'array', items: { type: 'object' } },
+          },
+        },
+        409: {
+          description: 'Server name already exists',
+          type: 'object',
+          properties: {
+            error: { type: 'string' },
+          },
+        },
+      },
+      security: [{ bearerAuth: [] }, { apiKey: [] }],
     },
-    response: {
-      201: {
-        description: 'Server successfully registered',
-        type: 'object',
-        properties: {
-          id: { type: 'string', format: 'uuid' },
-          name: { type: 'string' },
-          url: { type: 'string' },
-          status: { type: 'string', enum: ['healthy', 'unhealthy', 'unknown'] },
-          registeredAt: { type: 'string', format: 'date-time' },
-        },
-      },
-      400: {
-        description: 'Invalid input data',
-        type: 'object',
-        properties: {
-          error: { type: 'string' },
-          details: { type: 'array', items: { type: 'object' } },
-        },
-      },
-      409: {
-        description: 'Server name already exists',
-        type: 'object',
-        properties: {
-          error: { type: 'string' },
-        },
-      },
-    },
-    security: [{ bearerAuth: [] }, { apiKey: [] }],
   },
-}, async (request, reply) => {
-  // Implementation
-});
+  async (request, reply) => {
+    // Implementation
+  },
+);
 ```
 
 ### 3. Code Documentation with TSDoc
 
 Document TypeScript code:
 
-```typescript
+````typescript
 /**
  * Service for managing MCP server registry operations.
- * 
+ *
  * @remarks
  * This service handles all CRUD operations for MCP servers,
  * including registration, updates, and health monitoring.
- * 
+ *
  * @example
  * ```typescript
  * const registry = new RegistryService();
@@ -170,18 +174,18 @@ Document TypeScript code:
 export class RegistryService {
   /**
    * Creates a new MCP server entry in the registry.
-   * 
+   *
    * @param data - The server registration data
    * @param data.name - Unique name for the server
    * @param data.url - Base URL of the MCP server
    * @param data.description - Optional description
    * @param data.healthEndpoint - Optional health check endpoint
-   * 
+   *
    * @returns The created server object with generated ID
-   * 
+   *
    * @throws Error if server name already exists
    * @throws Error if URL is invalid
-   * 
+   *
    * @example
    * ```typescript
    * const server = await createServer({
@@ -197,13 +201,13 @@ export class RegistryService {
 
   /**
    * Retrieves a server by its unique identifier.
-   * 
+   *
    * @param serverId - The UUID of the server to retrieve
    * @param options - Optional query options
    * @param options.include - Related data to include (capabilities, tools, etc.)
-   * 
+   *
    * @returns The server object if found, null otherwise
-   * 
+   *
    * @example
    * ```typescript
    * const server = await getServer('uuid', { include: 'capabilities' });
@@ -216,19 +220,19 @@ export class RegistryService {
     // Implementation
   }
 }
-```
+````
 
 ### 4. Component Documentation
 
 Document React components:
 
-```typescript
+````typescript
 /**
  * ServerCard Component
- * 
+ *
  * Displays a card with MCP server information including name, status,
  * capabilities, and health metrics.
- * 
+ *
  * @param props - Component props
  * @param props.id - Unique server identifier
  * @param props.name - Server display name
@@ -236,7 +240,7 @@ Document React components:
  * @param props.url - Server base URL
  * @param props.status - Current health status
  * @param props.capabilities - List of server capabilities
- * 
+ *
  * @example
  * ```tsx
  * <ServerCard
@@ -260,13 +264,13 @@ export const ServerCard: React.FC<ServerCardProps> = ({
 }) => {
   // Implementation
 };
-```
+````
 
 ### 5. Create README Files
 
 Create `apps/api/README.md`:
 
-```markdown
+````markdown
 # MCP Catalog API
 
 REST API server for the MCP Catalog registry system.
@@ -291,16 +295,19 @@ pnpm dev
 pnpm build
 pnpm start
 ```
+````
 
 ## API Documentation
 
 Once running, access the interactive API documentation at:
+
 - Swagger UI: http://localhost:3000/documentation
 - OpenAPI JSON: http://localhost:3000/documentation/json
 
 ## Available Endpoints
 
 ### Servers
+
 - `GET /api/v1/servers` - List all servers
 - `POST /api/v1/servers` - Register a new server
 - `GET /api/v1/servers/:id` - Get server details
@@ -308,10 +315,12 @@ Once running, access the interactive API documentation at:
 - `DELETE /api/v1/servers/:id` - Unregister server
 
 ### Search
+
 - `GET /api/v1/search?q=query` - Search servers and capabilities
 - `GET /api/v1/capabilities` - List all capabilities
 
 ### Health
+
 - `GET /health` - Basic health check
 - `GET /api/v1/health/summary` - Health summary for all servers
 - `GET /api/v1/health/history/:serverId` - Health check history
@@ -335,12 +344,12 @@ curl -H "X-API-Key: <key>" http://localhost:3000/api/v1/servers
 
 ## Configuration
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| PORT | Server port | 3000 |
-| DATABASE_URL | PostgreSQL connection string | - |
-| JWT_SECRET | Secret for JWT signing | - |
-| HEALTH_CHECK_INTERVAL | Health check interval (ms) | 60000 |
+| Variable              | Description                  | Default |
+| --------------------- | ---------------------------- | ------- |
+| PORT                  | Server port                  | 3000    |
+| DATABASE_URL          | PostgreSQL connection string | -       |
+| JWT_SECRET            | Secret for JWT signing       | -       |
+| HEALTH_CHECK_INTERVAL | Health check interval (ms)   | 60000   |
 
 ## Testing
 
@@ -370,7 +379,7 @@ pnpm lint
 # Format code
 pnpm format
 ```
-```
+````
 
 ### 6. Create User Guide
 
@@ -414,7 +423,7 @@ curl -X POST http://localhost:3000/api/v1/servers \
     "url": "https://my-server.example.com",
     "description": "Provides X, Y, Z capabilities"
   }'
-```
+````
 
 ## Using MCP Servers
 
@@ -426,7 +435,7 @@ Use the MCP catalog's own MCP server to discover tools:
 // In your MCP client
 const tools = await mcpClient.callTool('catalog_search', {
   q: 'database',
-  category: 'database'
+  category: 'database',
 });
 ```
 
@@ -449,11 +458,13 @@ curl http://localhost:3000/api/v1/health/servers/<server-id>
 ## Troubleshooting
 
 ### Server Not Found in Search
+
 - Check if server is registered
 - Verify search terms match server name/description
 - Ensure server status is "healthy"
 
 ### Health Check Failing
+
 - Verify health endpoint is accessible
 - Check server logs for errors
 - Confirm network connectivity
@@ -461,9 +472,10 @@ curl http://localhost:3000/api/v1/health/servers/<server-id>
 ## Support
 
 For help and questions:
+
 - GitHub Issues: https://github.com/reaatech/mcp-catalog/issues
 - Documentation: https://docs.mcp-catalog.com
-```
+````
 
 ## Output
 
@@ -488,7 +500,7 @@ pnpm exec typedoc --options typedoc.json
 # Check README files
 cat apps/api/README.md
 cat apps/web/README.md
-```
+````
 
 ## Best Practices
 

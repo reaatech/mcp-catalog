@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 
@@ -14,9 +15,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const items = user?.role === 'admin'
-    ? [...navItems, { path: '/admin', label: 'Admin', icon: '⚙️' }]
-    : navItems;
+  const items =
+    user?.role === 'admin'
+      ? [...navItems, { path: '/admin', label: 'Admin', icon: '⚙️' }]
+      : navItems;
 
   const onLogout = () => {
     logout();
@@ -35,7 +37,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <span className="text-xl font-bold text-gray-900">MCP Catalog</span>
               </Link>
               <div className="hidden sm:ml-8 sm:flex sm:space-x-4">
-                {items.map(item => (
+                {items.map((item) => (
                   <Link
                     key={item.path}
                     to={item.path}
@@ -44,9 +46,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                         ? 'bg-blue-50 text-blue-700'
                         : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                     }`}
-                    {...(location.pathname === item.path ? { 'aria-current': 'page' as const } : {})}
+                    {...(location.pathname === item.path
+                      ? { 'aria-current': 'page' as const }
+                      : {})}
                   >
-                    <span className="mr-2" aria-hidden="true">{item.icon}</span>
+                    <span className="mr-2" aria-hidden="true">
+                      {item.icon}
+                    </span>
                     {item.label}
                   </Link>
                 ))}
@@ -59,6 +65,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                     {user.name} <span className="text-gray-400">({user.role})</span>
                   </span>
                   <button
+                    type="button"
                     onClick={onLogout}
                     className="px-3 py-1 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
                   >
@@ -76,12 +83,15 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </div>
             <div className="flex items-center sm:hidden">
               <button
+                type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
                 aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
                 aria-expanded={mobileMenuOpen}
               >
-                <span className="text-2xl" aria-hidden="true">{mobileMenuOpen ? '✕' : '☰'}</span>
+                <span className="text-2xl" aria-hidden="true">
+                  {mobileMenuOpen ? '✕' : '☰'}
+                </span>
               </button>
             </div>
           </div>
@@ -91,7 +101,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {mobileMenuOpen && (
           <div className="sm:hidden border-t border-gray-200">
             <div className="space-y-1 px-2 pb-3 pt-2">
-              {items.map(item => (
+              {items.map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
@@ -108,7 +118,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               ))}
               {user ? (
                 <button
-                  onClick={() => { setMobileMenuOpen(false); onLogout(); }}
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onLogout();
+                  }}
                   className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:bg-gray-50"
                 >
                   Sign out ({user.name})
@@ -128,9 +142,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       </nav>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {children}
-      </main>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
 
       {/* Footer */}
       <footer className="bg-white border-t border-gray-200 mt-auto">

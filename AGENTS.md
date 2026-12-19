@@ -9,7 +9,7 @@
 
 ## Welcome, AI Agents!
 
-This project is designed to be developed with the assistance of AI agents. We leverage the **Model Context Protocol (MCP)** to enable agents to discover and utilize tools dynamically. In fact, this project *is* a catalog of MCP servers, so agents can discover other agents' tools through the catalog itself!
+This project is designed to be developed with the assistance of AI agents. We leverage the **Model Context Protocol (MCP)** to enable agents to discover and utilize tools dynamically. In fact, this project _is_ a catalog of MCP servers, so agents can discover other agents' tools through the catalog itself!
 
 ## Agent Skills
 
@@ -23,20 +23,20 @@ We've created a `skills/` directory containing reusable agent skills — predefi
 
 ### Available Skills
 
-| Skill | Description |
-|-------|-------------|
-| [`project-setup.md`](skills/project-setup.md) | Initialize a new mcp-catalog project from scratch |
-| [`api-endpoint.md`](skills/api-endpoint.md) | Create a new REST API endpoint with validation and documentation |
-| [`database-migration.md`](skills/database-migration.md) | Create and apply database migrations with Drizzle ORM |
-| [`react-component.md`](skills/react-component.md) | Generate a new React component with TypeScript and Tailwind CSS |
-| [`mcp-tool.md`](skills/mcp-tool.md) | Add a new tool to the MCP server interface |
-| [`health-check.md`](skills/health-check.md) | Implement health monitoring for a registered MCP server |
-| [`test-coverage.md`](skills/test-coverage.md) | Write comprehensive tests for a module or feature |
-| [`security-review.md`](skills/security-review.md) | Perform security audit on code changes |
-| [`performance-optimization.md`](skills/performance-optimization.md) | Analyze and optimize performance bottlenecks |
-| [`documentation.md`](skills/documentation.md) | Generate documentation for APIs, components, or features |
-| [`ci-cd-pipeline.md`](skills/ci-cd-pipeline.md) | Set up CI/CD workflows for automated testing and deployment |
-| [`docker-containerization.md`](skills/docker-containerization.md) | Create Docker configurations for services |
+| Skill                                                               | Description                                                      |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [`project-setup.md`](skills/project-setup.md)                       | Initialize a new mcp-catalog project from scratch                |
+| [`api-endpoint.md`](skills/api-endpoint.md)                         | Create a new REST API endpoint with validation and documentation |
+| [`database-migration.md`](skills/database-migration.md)             | Create and apply database migrations with Drizzle ORM            |
+| [`react-component.md`](skills/react-component.md)                   | Generate a new React component with TypeScript and Tailwind CSS  |
+| [`mcp-tool.md`](skills/mcp-tool.md)                                 | Add a new tool to the MCP server interface                       |
+| [`health-check.md`](skills/health-check.md)                         | Implement health monitoring for a registered MCP server          |
+| [`test-coverage.md`](skills/test-coverage.md)                       | Write comprehensive tests for a module or feature                |
+| [`security-review.md`](skills/security-review.md)                   | Perform security audit on code changes                           |
+| [`performance-optimization.md`](skills/performance-optimization.md) | Analyze and optimize performance bottlenecks                     |
+| [`documentation.md`](skills/documentation.md)                       | Generate documentation for APIs, components, or features         |
+| [`ci-cd-pipeline.md`](skills/ci-cd-pipeline.md)                     | Set up CI/CD workflows for automated testing and deployment      |
+| [`docker-containerization.md`](skills/docker-containerization.md)   | Create Docker configurations for services                        |
 
 ## How to Use Agent Skills
 
@@ -97,10 +97,19 @@ Follow the phases outlined in [`DEV_PLAN.md`](DEV_PLAN.md):
 ### Code Quality
 
 - **TypeScript**: Strict mode enabled
-- **Formatting**: Prettier with project config
-- **Linting**: ESLint with TypeScript support
+- **Formatting**: Biome with project config
+- **Linting**: Biome with TypeScript support
 - **Testing**: Vitest with minimum 80% coverage
 - **Security**: Automated security scanning in CI
+
+## Release Flow
+
+1. Add a Changeset on an isolated fix branch and merge after CI passes.
+2. Dispatch `release.yml` from `main` to create the Version Packages PR.
+3. Review the version bumps and changelogs, wait for CI, and merge that PR.
+4. Dispatch `release.yml` again to publish with GitHub OIDC and provenance.
+5. Verify npm, tags, GitHub releases, and the idempotent GitHub Packages mirror.
+6. Apply PostgreSQL migrations with `pnpm db:migrate` before starting an updated API.
 
 ## Communication
 

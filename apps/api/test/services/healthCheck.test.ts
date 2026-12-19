@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HealthCheckService } from '../../src/services/healthCheck.js';
 
 const mockDbResults: Record<string, any[]> = {};
@@ -44,12 +44,14 @@ describe('HealthCheckService', () => {
     fetchMock = vi.fn();
     global.fetch = fetchMock as any;
     vi.clearAllMocks();
-    Object.keys(mockDbResults).forEach(k => delete mockDbResults[k]);
+    for (const key of Object.keys(mockDbResults)) {
+      delete mockDbResults[key];
+    }
   });
 
   describe('checkServer', () => {
     it('should return healthy for successful response', async () => {
-      mockDbResults['servers'] = [
+      mockDbResults.servers = [
         {
           id: '550e8400-e29b-41d4-a716-446655440000',
           url: 'http://localhost:4000',
@@ -64,7 +66,7 @@ describe('HealthCheckService', () => {
     });
 
     it('should use healthEndpoint when available', async () => {
-      mockDbResults['servers'] = [
+      mockDbResults.servers = [
         {
           id: '550e8400-e29b-41d4-a716-446655440000',
           url: 'http://localhost:4000',
@@ -74,14 +76,11 @@ describe('HealthCheckService', () => {
       fetchMock.mockResolvedValue({ status: 200, ok: true });
 
       await service.checkServer('550e8400-e29b-41d4-a716-446655440000');
-      expect(fetchMock).toHaveBeenCalledWith(
-        'http://localhost:4000/health',
-        expect.any(Object)
-      );
+      expect(fetchMock).toHaveBeenCalledWith('http://localhost:4000/health', expect.any(Object));
     });
 
     it('should return unhealthy for error response', async () => {
-      mockDbResults['servers'] = [
+      mockDbResults.servers = [
         {
           id: '550e8400-e29b-41d4-a716-446655440000',
           url: 'http://localhost:4000',
@@ -95,7 +94,7 @@ describe('HealthCheckService', () => {
     });
 
     it('should return error for fetch failure', async () => {
-      mockDbResults['servers'] = [
+      mockDbResults.servers = [
         {
           id: '550e8400-e29b-41d4-a716-446655440000',
           url: 'http://localhost:4000',
@@ -108,14 +107,37 @@ describe('HealthCheckService', () => {
       expect(result.status).toBe('error');
     });
 
+    it('should revalidate redirects and block private targets', async () => {
+      service = new HealthCheckService({ timeout: 1000, retries: 1, allowLoopback: false });
+      mockDbResults.servers = [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          url: 'https://8.8.8.8/health',
+          healthEndpoint: null,
+        },
+      ];
+      fetchMock.mockResolvedValue({
+        status: 302,
+        headers: new Headers({ location: 'http://127.0.0.1/internal' }),
+        body: { cancel: vi.fn().mockResolvedValue(undefined) },
+      });
+
+      const result = await service.checkServer('550e8400-e29b-41d4-a716-446655440000');
+      expect(result.status).toBe('error');
+      expect(result.errorMessage).toMatch(/blocked address/);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('should throw for unknown server', async () => {
-      await expect(service.checkServer('unknown-id')).rejects.toThrow('Server unknown-id not found');
+      await expect(service.checkServer('unknown-id')).rejects.toThrow(
+        'Server unknown-id not found',
+      );
     });
   });
 
   describe('checkDueServers', () => {
     it('should check due servers', async () => {
-      mockDbResults['servers'] = [
+      mockDbResults.servers = [
         {
           id: '550e8400-e29b-41d4-a716-446655440000',
           url: 'http://localhost:4000',
@@ -130,7 +152,7 @@ describe('HealthCheckService', () => {
     });
 
     it('should handle failed checks gracefully', async () => {
-      mockDbResults['servers'] = [
+      mockDbResults.servers = [
         {
           id: '550e8400-e29b-41d4-a716-446655440000',
           url: 'http://localhost:4000',
@@ -147,7 +169,7 @@ describe('HealthCheckService', () => {
 
   describe('getHealthHistory', () => {
     it('should return health check history', async () => {
-      mockDbResults['health_checks'] = [
+      mockDbResults.health_checks = [
         {
           serverId: '550e8400-e29b-41d4-a716-446655440000',
           status: 'healthy',
@@ -166,15 +188,12 @@ describe('HealthCheckService', () => {
 
   describe('getHealthSummary', () => {
     it('should return health summary with checks', async () => {
-      mockDbResults['servers'] = [
+      mockDbResults.servers = [
         { id: '1', status: 'healthy' },
         { id: '2', status: 'unhealthy' },
         { id: '3', status: 'unknown' },
       ];
-      mockDbResults['health_checks'] = [
-        { responseTimeMs: 100 },
-        { responseTimeMs: 200 },
-      ];
+      mockDbResults.health_checks = [{ responseTimeMs: 100 }, { responseTimeMs: 200 }];
 
       const summary = await service.getHealthSummary();
       expect(summary.total).toBe(3);
@@ -185,10 +204,8 @@ describe('HealthCheckService', () => {
     });
 
     it('should return health summary without checks', async () => {
-      mockDbResults['servers'] = [
-        { id: '1', status: 'healthy' },
-      ];
-      mockDbResults['health_checks'] = [];
+      mockDbResults.servers = [{ id: '1', status: 'healthy' }];
+      mockDbResults.health_checks = [];
 
       const summary = await service.getHealthSummary();
       expect(summary.total).toBe(1);

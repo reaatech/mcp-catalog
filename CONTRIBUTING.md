@@ -21,7 +21,7 @@ Please be respectful and constructive in your interactions. We are committed to 
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22.18+
 - pnpm 9+
 - PostgreSQL 15+
 - Git
@@ -30,28 +30,33 @@ Please be respectful and constructive in your interactions. We are committed to 
 
 1. Fork the repository
 2. Clone your fork:
+
    ```bash
    git clone https://github.com/your-username/mcp-catalog.git
    cd mcp-catalog
    ```
 
 3. Install dependencies:
+
    ```bash
    pnpm install
    ```
 
 4. Set up environment variables:
+
    ```bash
    cp .env.example .env
    # Edit .env with your configuration
    ```
 
 5. Run database migrations:
+
    ```bash
    pnpm -F api db:migrate
    ```
 
 6. Start development servers:
+
    ```bash
    pnpm dev
    ```
@@ -61,6 +66,7 @@ Please be respectful and constructive in your interactions. We are committed to 
 ### Branch Naming
 
 Use descriptive branch names:
+
 - `feature/description` - New features
 - `fix/description` - Bug fixes
 - `docs/description` - Documentation changes
@@ -115,8 +121,8 @@ test: add unit tests for registry service
 
 ### Code Style
 
-- **Formatting**: Prettier (automatic on commit)
-- **Linting**: ESLint with TypeScript support
+- **Formatting**: Biome
+- **Linting**: Biome with TypeScript support
 - **Imports**: Organized and grouped
 
 ```bash
@@ -189,10 +195,10 @@ describe('RegistryService', () => {
   it('should create a new server', async () => {
     // Arrange
     const serverData = { name: 'Test', url: 'http://test.com' };
-    
+
     // Act
     const server = await registry.createServer(serverData);
-    
+
     // Assert
     expect(server.name).toBe('Test');
   });
@@ -204,6 +210,7 @@ describe('RegistryService', () => {
 1. **Update documentation** if needed
 2. **Add tests** for new functionality
 3. **Ensure all tests pass**:
+
    ```bash
    pnpm test
    pnpm lint
@@ -242,20 +249,20 @@ This project is designed to be developed with AI agent assistance. Agents can co
 
 ### Available Skills
 
-| Skill | Purpose |
-|-------|---------|
-| `project-setup.md` | Initialize project structure |
-| `api-endpoint.md` | Create REST API endpoints |
-| `database-migration.md` | Create database migrations |
-| `react-component.md` | Generate React components |
-| `mcp-tool.md` | Add MCP server tools |
-| `health-check.md` | Implement health monitoring |
-| `test-coverage.md` | Write comprehensive tests |
-| `security-review.md` | Perform security audits |
-| `performance-optimization.md` | Optimize performance |
-| `documentation.md` | Generate documentation |
-| `ci-cd-pipeline.md` | Set up CI/CD workflows |
-| `docker-containerization.md` | Create Docker configurations |
+| Skill                         | Purpose                      |
+| ----------------------------- | ---------------------------- |
+| `project-setup.md`            | Initialize project structure |
+| `api-endpoint.md`             | Create REST API endpoints    |
+| `database-migration.md`       | Create database migrations   |
+| `react-component.md`          | Generate React components    |
+| `mcp-tool.md`                 | Add MCP server tools         |
+| `health-check.md`             | Implement health monitoring  |
+| `test-coverage.md`            | Write comprehensive tests    |
+| `security-review.md`          | Perform security audits      |
+| `performance-optimization.md` | Optimize performance         |
+| `documentation.md`            | Generate documentation       |
+| `ci-cd-pipeline.md`           | Set up CI/CD workflows       |
+| `docker-containerization.md`  | Create Docker configurations |
 
 ### Agent Contribution Guidelines
 

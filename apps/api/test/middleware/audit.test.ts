@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { auditPlugin } from '../../src/middleware/audit.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/index.js';
+import { auditPlugin } from '../../src/middleware/audit.js';
 
 vi.mock('../../src/db/index.js', () => ({
   db: {
@@ -11,14 +11,14 @@ vi.mock('../../src/db/index.js', () => ({
 }));
 
 describe('Audit Middleware', () => {
-  let hooks: Array<{ name: string; fn: Function }>;
+  let hooks: Array<{ name: string; fn: (...args: any[]) => unknown }>;
   let mockFastify: any;
 
   beforeEach(() => {
     vi.clearAllMocks();
     hooks = [];
     mockFastify = {
-      addHook: vi.fn((name: string, fn: Function) => {
+      addHook: vi.fn((name: string, fn: (...args: any[]) => unknown) => {
         hooks.push({ name, fn });
       }),
       log: { warn: vi.fn(), error: vi.fn() },
@@ -26,8 +26,8 @@ describe('Audit Middleware', () => {
   });
 
   async function runHook(requestOverrides: any = {}) {
-    await auditPlugin(mockFastify);
-    const onResponse = hooks.find(h => h.name === 'onResponse')?.fn;
+    await auditPlugin(mockFastify, {});
+    const onResponse = hooks.find((h) => h.name === 'onResponse')?.fn;
     expect(onResponse).toBeDefined();
     await onResponse!(
       {
@@ -40,7 +40,7 @@ describe('Audit Middleware', () => {
         user: { id: 'test-user' },
         ...requestOverrides,
       },
-      { statusCode: 201 }
+      { statusCode: 201 },
     );
   }
 
